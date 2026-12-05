@@ -1,0 +1,36 @@
+Cubays - additional permissions under GNU GPL version 3, section 7
+
+Copyright (C) 2026 Cubays
+
+These additional permissions apply to every part of Cubays that is covered by
+the GNU General Public License in the file LICENSE (the "Program"). They are
+granted under section 7 of the GNU General Public License, version 3. If you
+modify the Program you may extend them to your version, but you are not
+obliged to; if you remove them, remove this file as well.
+
+1. Mods that use only the SDK
+
+   A mod is a separate program (usually a DLL with a mod.json) that Cubays
+   loads. A mod that communicates with Cubays only through the Cubays mod SDK -
+   the header sdk/include/cubays/cubays.h and the C interface it defines (the
+   CubaysModMain entry point and the function table the loader hands to it) -
+   is an independent work. It is not a work based on the Program, and it is not
+   a covered work, merely because Cubays loads it or because it calls functions
+   through that interface. You may license and distribute such a mod under any
+   terms you choose, including proprietary terms.
+
+   You may likewise use cmake/CubaysMod.cmake to build such a mod.
+
+   This permission does not extend to a mod that copies or links code from the
+   Program other than the SDK header (for example the loader/ source files or
+   loader/ui/uiapi.h). Such a mod is a work based on the Program.
+
+2. Use inside Steinberg Cubase
+
+   The Program is designed to be loaded into, and to run inside, the process of
+   Steinberg Cubase, a proprietary program. You may convey the Program for use
+   inside Cubase (and inside other Steinberg hosts that load it). Cubase, the
+   libraries it ships with, and the host interfaces it exposes are not part of
+   the Program: you need not license them under the GNU General Public
+   License, nor provide their source, when you convey the Program. This
+   permission grants no rights in Cubase itself.

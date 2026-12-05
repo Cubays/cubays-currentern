@@ -1,0 +1,84 @@
+{
+  "id": "currentern",
+  "name": "Currentern",
+  "version": "0.5.0",
+  "author": "Cubays",
+  "description": {
+    "en": "Patterns past 128 steps in the Pattern Editor, and an explicit unroll: Alt-resize a pattern event to repeat or cut its pattern to the event length. Note: projects with patterns over 128 steps play in stock Cubase, but need Currentern to edit safely in the Pattern Editor.",
+    "zh": "解除 Pattern Editor 的 128 步上限，并提供显式展开：按住 Alt 拉伸 Pattern 事件，把 Pattern 重复或截短到事件长度。注意：包含超过 128 步 Pattern 的工程在原版 Cubase 中可正常播放，但在 Pattern Editor 中编辑时需要启用 Currentern。"
+  },
+  "cubase": ["16.0.5.174"],
+  "dll": "currentern.dll",
+  "hotReload": false,
+  "keepHooksOnExit": true,
+  "skin": [],
+  "settings": [
+    {
+      "key": "maxPatternSteps",
+      "type": "int",
+      "label": {
+        "en": "Maximum pattern steps",
+        "zh": "最大 Pattern 步数"
+      },
+      "hint": {
+        "en": "Maximum length in steps for patterns and lanes (128 to 16384). Lowering this never shortens existing patterns; it only limits new growth.",
+        "zh": "Pattern 与各轨的最大步数（128 至 16384）。调低上限不会缩短已有 Pattern，仅限制后续增长。"
+      },
+      "min": 128,
+      "max": 16384,
+      "default": 2048
+    },
+    {
+      "key": "followEventLength",
+      "type": "bool",
+      "label": {
+        "en": "Alt-resize sets the pattern length",
+        "zh": "Alt 拉伸时设定 Pattern 长度"
+      },
+      "hint": {
+        "en": "Release a resize of a pattern event's right edge while holding Alt: the pattern is set to the event length, repeated when longer (rounded up so ties and lane loops stay intact) or cut to exactly the event length when shorter (a tie that crosses the cut ends at the cut unless the wrap setting below is on; Cubase's own step count boxes always wrap such a tie round to the start of the lane; see the README), in the same undo step. Shift+Alt does it on a new copy used only by that event (the two can be swapped below). Works when released in place too. Press Alt after the mouse button is down. A tooltip line and an orange frame on those events warn when other events on the pattern would change; they appear once the mouse moves. Keyboard nudges and resizes without Alt stay as Cubase does them.",
+        "zh": "按住 Alt 松开 Pattern 事件右边缘的拉伸：Pattern 设为事件长度，拉长则重复（向上取整，使连音和各轨循环保持完整），缩短则精确截到事件长度（跨过切点的连音在切点处结束，除非开启下面的绕回设置；Cubase 自带的步数框总会把这样的连音绕回轨道开头；见 README），与拉伸同在一步撤销内。Shift+Alt 则对只给该事件用的新副本这样做（两者可在下一项互换）。原地松开也可以。请在按下鼠标之后再按 Alt。同一 Pattern 的其他事件会变时，光标提示多一行警告，这些事件还会被橙色框标出，鼠标移动后才出现。键盘微调和不按 Alt 的拉伸保持 Cubase 原样。"
+      },
+      "default": true
+    },
+    {
+      "key": "swapAltShift",
+      "type": "bool",
+      "label": {
+        "en": "Swap Alt and Shift+Alt",
+        "zh": "互换 Alt 与 Shift+Alt"
+      },
+      "hint": {
+        "en": "On: Alt makes a copy used only by that event, Shift+Alt sets the shared pattern. Needs the option above; applies at once.",
+        "zh": "开启后：Alt 复制出只给该事件用的新 Pattern，Shift+Alt 设定共用的 Pattern。需先开启上一项，立即生效。"
+      },
+      "default": false
+    },
+    {
+      "key": "wrapCutTies",
+      "type": "bool",
+      "label": {
+        "en": "Wrap a crossing tie round on an Alt cut (Cubase's own behaviour)",
+        "zh": "Alt 截短时把跨切点的连音绕回轨道开头（Cubase 自带行为）"
+      },
+      "hint": {
+        "en": "Off (default): a tie that crosses the cut of an Alt or Shift+Alt cut ends at the cut, in front of any note or tie in its way; it is not wrapped round to the start of the lane. On: Cubase's own behaviour, as in its step count boxes: the tail of the tie is wrapped round to the first steps of the lane, keeping its length where free steps allow, up to the first note or tie there. The result equals the step count boxes only with the clear setting below off; with it on (the default), the leftovers that would make Cubase silence a note are cleared first, and a broken tie in the way of a note can then keep its old length instead of being wrapped. Only the Alt cut is affected, never the step count boxes. Applies at once.",
+        "zh": "关闭（默认）：Alt 或 Shift+Alt 截短时，跨过切点的连音在切点处结束，遇到音符或别的连音就停在它前面，不会绕回轨道开头。开启：Cubase 自带行为，与它的步数框一样：连音的尾巴绕回轨道开头的前几步，空步允许时保持原长度，遇到第一个音符或连音为止。只有下面的清除设置关闭时，结果才与步数框完全相同；它开启时（默认），先清掉那些会让 Cubase 把音符静音的残留，挡着音符的残破连音这时可能保持原长度而不绕回。只影响 Alt 截短，不影响步数框。立即生效。"
+      },
+      "default": false
+    },
+    {
+      "key": "clearOrphanTies",
+      "type": "bool",
+      "label": {
+        "en": "Clear leftover tie steps on an Alt cut (off: Cubase's own behaviour)",
+        "zh": "Alt 截短时清除残留的连音步（关闭：Cubase 自带行为）"
+      },
+      "hint": {
+        "en": "On (default): in an Alt or Shift+Alt cut, the silent leftover tie steps of broken ties that would make Cubase's repair silence a note inside the new length or turn a single note into a longer tie are cleared first, so no note inside the new length is silenced or lengthened and, with the wrap setting above off, no sounding tie that crosses the cut is wrapped, shortened or cleared by them (where clearing is not enough, the cut logs it); a tie whose head step is off plays nothing and is not protected. Clearing one also resets a step value that can shift the previous note's length slightly. Off: Cubase's own behaviour: the leftovers stay and its repair can silence a note, lengthen a single note, or wrap, shorten or clear a tie that crosses the cut. Only the Alt cut is affected, never the step count boxes. Applies at once.",
+        "zh": "开启（默认）：Alt 或 Shift+Alt 截短时，先清掉残破连音留下的、会让 Cubase 的修复把新长度之内的音符静音或把单音变成更长连音的静音残留连音步，新长度之内的音符就不会被静音或变长；上面的绕回设置关闭时，会发声的跨切点连音也不会被它们绕回、缩短或清掉（清除不足以避免时，截短会记一条日志）；头步关闭的连音不发声，不在保护范围内。清除时会同时重置一个步值，可能让前一个音符的长度略有变化。关闭：Cubase 自带行为：残留保持原样，它的修复可能让音符被静音、让单音变长，或把跨切点的连音绕回、缩短、清掉。只影响 Alt 截短，不影响步数框。立即生效。"
+      },
+      "default": true
+    }
+  ]
+}

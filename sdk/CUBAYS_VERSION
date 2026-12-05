@@ -1,0 +1,7 @@
+Cubays mod SDK (cubays.h, MIT)
+Cubays version: 0.9.0
+CUBAYS_API_VERSION: 3
+
+cubays.h is the file from Cubays with two reference rewrites: docs/MODS.md -> sdk/docs/MODS.md, and the mention of a
+core source file -> "Cubays core". sdk/docs/MODS.md is the Cubays guide for mod authors (copyright Cubays; GPLv3 like
+the Cubays docs); it has three rewrites: a core tool path, `loader/`, and the byte values of a findPattern example.
