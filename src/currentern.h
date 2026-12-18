@@ -82,9 +82,6 @@ struct RbTree {
 
 struct Syms {
     // --- Caps & Controllers ---
-    void* setNrOfSteps = nullptr;
-    void* setLaneNrOfSteps = nullptr;
-    void* createSetNrOfStepsCmd = nullptr;
     void* getValueByTag = nullptr;
 
     // --- Selection & Pattern Model helpers ---
@@ -197,7 +194,6 @@ struct Syms {
     void* switchPatternCmdCtor = nullptr;
     void* vtAppendPatCmd0 = nullptr;
     void* vtAppendPatCmd16 = nullptr;
-    void* patternDefaultsCacheInst = nullptr;
 
     // --- In-place trigger helpers (optional: a missing one only keeps the in-place hook off) ---
     void* sizeEventManipulate = nullptr; // PSizeEventManipulator::manipulate (drag loop, vslot 25)

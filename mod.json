@@ -1,7 +1,9 @@
 {
   "id": "currentern",
   "name": "Currentern",
-  "version": "0.5.0",
+  "version": "1.0.0",
+  "repo": "Cubays/cubays-currentern",
+  "minCubays": "1.0.0",
   "author": "Cubays",
   "description": {
     "en": "Patterns past 128 steps in the Pattern Editor, and an explicit unroll: Alt-resize a pattern event to repeat or cut its pattern to the event length. Note: projects with patterns over 128 steps play in stock Cubase, but need Currentern to edit safely in the Pattern Editor.",

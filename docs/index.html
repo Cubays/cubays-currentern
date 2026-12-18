@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Currentern - patterns past 128 steps, and Alt-resize for pattern events</title>
+<meta name="description" content="Currentern lifts the 128-step limit of the Cubase Pattern Editor and adds Alt-resize: drag a pattern event's right edge, press Alt, and its pattern repeats or is cut to the event length.">
+<meta property="og:title" content="Currentern - patterns past 128 steps, and Alt-resize for pattern events">
+<meta property="og:description" content="Drag a pattern event's right edge, press Alt, and the pattern repeats or is cut to the new length. Plus Pattern Editor patterns of up to 16,384 steps.">
+<meta property="og:image" content="https://cubays.github.io/cubays-currentern/media/repeat-poster.webp">
+<meta property="og:url" content="https://cubays.github.io/cubays-currentern/">
+<style>
+:root{
+  --bg:#111316; --panel:#181b1f; --panel2:#1f2328; --line:#2c3238; --text:#e8eaed; --muted:#9aa3ad;
+  --accent:#f0a63a; --accent-ink:#1a1306; --good:#7cc7a0;
+  --maxw:1080px; --r:10px;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue","Noto Sans","PingFang SC","Microsoft YaHei",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 var(--font)}
+a{color:var(--accent);text-underline-offset:3px}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:var(--maxw);margin:0 auto;padding:0 20px}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:20;background:rgba(17,19,22,.92);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:14px;height:52px}
+.brand{font-weight:700;letter-spacing:.01em;color:var(--text);text-decoration:none}
+.ver{font:12px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:2px 8px}
+.spacer{flex:1}
+.toplink{font-size:14px;color:var(--muted);text-decoration:none}
+.toplink:hover{color:var(--text)}
+
+/* hero */
+.hero{padding:44px 0 36px}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:36px;align-items:center}
+h1{font-size:clamp(30px,4.6vw,46px);line-height:1.12;margin:0 0 14px;letter-spacing:-.01em}
+h1,h2{text-wrap:balance}
+.lead{font-size:18px;color:#cfd4da;margin:0 0 22px}
+.cta{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{display:inline-block;background:var(--accent);color:var(--accent-ink);font-weight:650;text-decoration:none;padding:11px 18px;border-radius:8px;border:0}
+.btn:hover{filter:brightness(1.08)}
+.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+.btn.ghost:hover{border-color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0}
+.chip{font:12.5px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:3px 8px;white-space:nowrap}
+.chip.key{color:var(--text);background:var(--panel2)}
+
+/* demo player */
+.demo{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.frame{position:relative;background:#0c0d0f;aspect-ratio:900/438}
+.frame video{display:block;width:100%;height:100%;object-fit:contain}
+.bigplay{position:absolute;inset:0;margin:auto;width:64px;height:64px;border-radius:50%;border:0;background:rgba(240,166,58,.94);color:var(--accent-ink);cursor:pointer;display:none;place-items:center}
+.demo.paused .bigplay{display:grid}
+.bigplay svg{width:26px;height:26px;margin-left:3px}
+.bar{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line)}
+.pp{width:32px;height:32px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer;display:grid;place-items:center;flex:none}
+.pp svg{width:14px;height:14px}
+.pp .i-pause{display:none}
+.demo:not(.paused) .pp .i-play{display:none}
+.demo:not(.paused) .pp .i-pause{display:block}
+.scrub{flex:1;min-width:0;accent-color:var(--accent);height:24px;margin:0}
+.time{font:12px var(--mono);color:var(--muted);min-width:70px;text-align:right}
+.cues{list-style:none;margin:0;padding:6px 10px 12px;display:grid;gap:2px}
+.cues button{width:100%;display:flex;gap:10px;align-items:baseline;text-align:left;background:transparent;border:0;border-left:3px solid transparent;color:var(--muted);padding:5px 8px;font:14px/1.4 var(--font);cursor:pointer;border-radius:0 6px 6px 0}
+.cues button b{font:600 12px var(--mono);color:var(--muted);min-width:1.4em}
+.cues button:hover{color:var(--text)}
+.cues button.on{color:var(--text);background:var(--panel2);border-left-color:var(--accent)}
+.cues button.on b{color:var(--accent)}
+.cap{font-size:13.5px;color:var(--muted);margin:8px 2px 0}
+
+/* sections */
+section{padding:58px 0;border-top:1px solid var(--line)}
+.kicker{font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin:0 0 8px}
+h2{font-size:clamp(24px,3.2vw,32px);line-height:1.18;margin:0 0 12px;letter-spacing:-.005em}
+h3{font-size:18px;margin:0 0 8px}
+p{margin:0 0 12px}
+.sub{color:var(--muted);max-width:60ch}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:36px;align-items:start}
+.split.flip{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+.split.flip .text{order:2}
+.text p{max-width:56ch}
+
+/* steps */
+.steps{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:14px;counter-reset:s}
+.steps li{display:grid;grid-template-columns:34px 1fr;gap:12px;counter-increment:s}
+.steps li::before{content:counter(s);width:30px;height:30px;border-radius:50%;border:1px solid var(--accent);color:var(--accent);display:grid;place-items:center;font:600 14px var(--mono)}
+.steps strong{display:block}
+.steps span{color:var(--muted);font-size:15px}
+kbd,.path{font:13px var(--mono);background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:1px 6px;white-space:nowrap}
+.menu-card{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px;justify-self:start}
+.menu-card img{display:block;width:100%;max-width:380px;height:auto;border-radius:6px}
+.pic{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+.pic img{display:block;width:100%;height:auto;border-radius:6px}
+.menu-card.wide img{max-width:560px}
+.pic-wide{margin-top:22px;max-width:880px}
+.pic a,.menu-card a{display:block}
+
+/* gesture tabs */
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.tabs button{background:var(--panel);border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:8px 14px;font:600 14px var(--font);cursor:pointer;text-align:left}
+.tabs button[aria-selected="true"]{background:var(--panel2);color:var(--text);border-color:var(--accent)}
+.gesture-text{min-height:5.6em;margin-bottom:12px}
+.gesture-text p{max-width:62ch}
+
+/* before / after */
+.ba{position:relative;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:#0c0d0f;touch-action:pan-y}
+.ba img{display:block;width:100%;height:auto}
+.ba .after{position:absolute;inset:0;clip-path:inset(0 0 0 var(--pos,50%))}
+.ba .tag{position:absolute;top:10px;font:600 12px var(--mono);padding:3px 9px;border-radius:5px;background:rgba(10,11,13,.82);color:var(--text);border:1px solid var(--line)}
+.ba .tag.l{left:10px}.ba .tag.r{right:10px;border-color:var(--accent);color:var(--accent)}
+.ba .handle{position:absolute;top:0;bottom:0;left:var(--pos,50%);width:2px;background:var(--accent);transform:translateX(-1px);pointer-events:none}
+.ba .handle::after{content:"";position:absolute;top:50%;left:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px rgba(17,19,22,.7)}
+.ba input[type=range]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+.ba:focus-within .handle::after{outline:2px solid #fff}
+.ba-btns{display:flex;gap:8px;margin-top:10px}
+.ba-btns button{flex:1;background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:9px;font:600 14px var(--font);cursor:pointer}
+.ba-btns button[aria-pressed="true"]{border-color:var(--accent);background:var(--panel2)}
+
+/* also handy */
+.handy{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.handy .block h3{margin-top:14px}
+.handy .block p{color:#cfd4da}
+.note{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:16px}
+.note h3{margin-top:0}
+.note p{color:#cfd4da}
+.note .chips{margin-top:12px}
+
+/* table */
+.tbl{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0 18px}
+.tbl th,.tbl td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl th{font:600 12px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.tbl td:first-child{white-space:nowrap}
+.tbl .def{font-family:var(--mono);color:var(--muted);white-space:nowrap}
+ul.nots{margin:0 0 6px;padding-left:20px;color:#cfd4da}
+ul.nots li{margin:5px 0}
+
+/* get it */
+.get{text-align:center;padding:64px 0}
+.get .cta{justify-content:center;margin-top:18px}
+.req{color:var(--muted);font-size:14.5px;margin-top:16px}
+
+details{border:1px solid var(--line);border-radius:var(--r);background:var(--panel);padding:2px 16px;margin-top:8px}
+summary{cursor:pointer;padding:12px 0;color:var(--muted);font-weight:600}
+details p{color:var(--muted);font-size:14.5px}
+footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--muted);font-size:13.5px}
+footer p{max-width:80ch}
+
+@media (max-width:820px){
+  .hero .wrap,.split,.split.flip,.handy{grid-template-columns:minmax(0,1fr)}
+  .hero .wrap{gap:24px}
+  .split .media,.split.flip .media{order:-1}
+  .split.flip .text{order:0}
+  .menu-card{justify-self:stretch}
+  section{padding:44px 0}
+  .top .wrap{gap:10px}
+  .toplink.hide-s{display:none}
+  .tbl td:first-child{white-space:normal}
+  .chip,kbd,.path{white-space:normal}
+  .tbl{font-size:14px}
+  .tbl th,.tbl td{padding:8px 6px}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *{transition:none!important;animation:none!important}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top">Currentern</a><span class="ver">1.0.0</span>
+    <span class="spacer"></span>
+    <a class="toplink hide-s" href="https://github.com/Cubays/cubays-currentern#readme">README</a>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- 1. hero -->
+<div class="hero">
+  <div class="wrap">
+    <div>
+      <h1>Patterns that stretch with the event.</h1>
+      <p class="lead">
+        Drag a pattern event's right edge, press Alt, and its pattern repeats or is cut to the new length, in the same undo step. Currentern also lifts the Pattern Editor's 128-step limit.
+      </p>
+      <div class="cta">
+        <a class="btn" href="#switch-on">How to switch it on</a>
+        <a class="btn ghost" href="#get">Get Currentern</a>
+      </div>
+      <div class="chips" aria-hidden="false">
+        <span class="chip">Cubase Pro 16.0.5</span><span class="chip">Cubays mod</span><span class="chip">Project window, Pattern Editor</span>
+      </div>
+    </div>
+    <figure class="demo paused" data-clip="repeat" id="hero-demo">
+      <div class="frame">
+        <video muted loop playsinline preload="metadata" poster="media/repeat-poster.webp" aria-label="Recording of Cubase: a one-bar pattern event is dragged longer with Alt held; the Pattern Editor underneath goes from 16 to 48 steps."><source src="media/repeat.mp4" type="video/mp4"></video>
+        <button class="bigplay" type="button" aria-label="Play"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M7 4.5v15l13-7.5z"/></svg></button>
+      </div>
+    </figure>
+  </div>
+</div>
+
+<!-- 2. switch it on -->
+<section id="switch-on">
+  <div class="wrap split">
+    <div class="text">
+      <p class="kicker">1 · Switch it on</p>
+      <h2>Install, restart, drag</h2>
+      <p class="sub">Needs Cubase Pro 16.0.5 (build 16.0.5.174), a licensed copy, and Cubays.</p>
+      <ol class="steps">
+        <li><div>
+          <strong>Install the zip</strong>
+          <span>Open <span class="path">Settings &gt; Mods</span> (or the Lower Zone <span class="path">Mods</span> tab), click <span class="path">Install .zip</span> and pick the Currentern zip.</span>
+        </div></li>
+        <li><div>
+          <strong>Restart Cubase</strong>
+          <span>Currentern patches Cubase's code, so it takes effect at the next start.</span>
+        </div></li>
+        <li><div>
+          <strong>Drag a pattern event longer</strong>
+          <span>Drag its right edge, press <kbd>Alt</kbd> after the mouse button is down, release. Details in the gestures below.</span>
+        </div></li>
+      </ol>
+    </div>
+    <figure class="menu-card wide media">
+      <a href="media/settings-card.webp"><img src="media/settings-card.webp" width="751" height="540" loading="lazy" alt="The Currentern card in the Cubays Mods list: its description and five settings. Maximum pattern steps is 2048; Alt-resize sets the pattern length is on; Swap Alt and Shift+Alt is off; Wrap a crossing tie round on an Alt cut is off; Clear leftover tie steps on an Alt cut is on."></a>
+      <figcaption class="cap">Settings &gt; Mods &gt; Currentern, with the defaults. Tap the picture for full size.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- 3. past 128 steps -->
+<section id="steps128">
+  <div class="wrap">
+    <p class="kicker">2 · Past 128 steps</p>
+    <h2>Long patterns, still smooth</h2>
+    <p class="sub">The Pattern Editor's 128-step limit is lifted: patterns and lanes can have up to 16,384 steps (the default maximum is 2,048, and you can change it in the settings). Painting and playback are optimized so long patterns stay smooth.</p>
+    <p class="sub">Type a longer step count in the Pattern Editor, scroll on and paint as usual.</p>
+    <figure class="pic pic-wide">
+      <a href="media/steps-192.webp"><img src="media/steps-192.webp" width="840" height="264" loading="lazy" alt="The Pattern Editor with a step count of 192, scrolled to bar 10: red and yellow steps are painted past step 144."></a>
+      <figcaption class="cap">192 steps, scrolled to bar 10. The painted steps are past step 144. Tap the picture for full size.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- 4. gestures -->
+<section id="gestures">
+  <div class="wrap">
+    <p class="kicker">3–5 · The main gestures</p>
+    <h2>Resize the event, then press Alt</h2>
+    <div class="tabs" role="tablist" aria-label="Gestures">
+      <button type="button" role="tab" id="tab-repeat" aria-selected="true" data-clip="repeat">3 · Repeat the pattern</button>
+      <button type="button" role="tab" id="tab-cut" aria-selected="false" data-clip="cut">4 · Cut the pattern</button>
+      <button type="button" role="tab" id="tab-copy" aria-selected="false" data-clip="copy">5 · Copy for one event</button>
+    </div>
+    <div class="split" role="tabpanel" aria-live="polite">
+      <div class="text">
+        <div class="gesture-text" data-for="repeat">
+          <h3>Repeat the pattern</h3>
+          <p>Drag the event's right edge to a longer length, press Alt after the mouse button is down, release. The pattern repeats to cover the whole event, in the same undo step as the resize. Every event that uses the same pattern changes with it.</p>
+          <div class="chips"><span class="chip key">drag the right edge →</span><span class="chip key">Alt</span><span class="chip">one undo step</span></div>
+        </div>
+        <div class="gesture-text" data-for="cut" hidden>
+          <h3>Cut the pattern</h3>
+          <p>Drag the edge shorter, press Alt, release. The pattern is cut to exactly the event length. Every event that uses the same pattern is cut with it.</p>
+          <div class="chips"><span class="chip key">drag the right edge ←</span><span class="chip key">Alt</span><span class="chip">one undo step</span></div>
+        </div>
+        <div class="gesture-text" data-for="copy" hidden>
+          <h3>Copy for one event</h3>
+          <p>Press Shift+Alt instead. A new pattern is added as a copy, repeated or cut to the event length, and only this event switches to it. The original and its other events stay as they were, and an open Pattern Editor follows the new pattern.</p>
+          <div class="chips"><span class="chip key">drag the right edge</span><span class="chip key">Shift + Alt</span><span class="chip">new pattern, other events untouched</span></div>
+        </div>
+
+    <div id="gesture-cues"></div>
+    <p class="cap" style="margin-top:18px">Recorded in Cubase Pro 16.0.5 with Currentern 1.0.0. Click a step to jump to it.</p>
+      </div>
+      <div class="media">
+        <figure class="demo paused" data-clip="repeat" id="gesture-demo">
+          <div class="frame">
+            <video muted loop playsinline preload="none" poster="media/repeat-poster.webp" aria-label="Recording of Cubase."><source src="media/repeat.mp4" type="video/mp4"></video>
+            <button class="bigplay" type="button" aria-label="Play"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M7 4.5v15l13-7.5z"/></svg></button>
+          </div>
+        </figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. before / after -->
+<section id="difference">
+  <div class="wrap split flip">
+    <div class="text">
+      <p class="kicker">6 · See the difference</p>
+      <h2>Same drag, different pattern</h2>
+      <p>Same event, same drag out to three bars. A plain drag is stock Cubase: the event is longer, but its pattern is still 16 steps, looping. With Alt the pattern itself becomes 48 steps, one for every step of the event.</p>
+      <div class="ba-btns">
+        <button type="button" data-ba="0" aria-pressed="false">Before: plain drag</button>
+        <button type="button" data-ba="100" aria-pressed="false">After: Alt + drag</button>
+      </div>
+    </div>
+    <div class="media">
+      <div class="ba" id="ba">
+        <img class="before" src="media/before.webp" width="900" height="438" loading="lazy" alt="After a plain drag to three bars: the event spans three bars and the Pattern Editor underneath still shows 16 steps.">
+        <div class="after"><img src="media/after.webp" width="900" height="438" loading="lazy" alt="After the same drag with Alt held: the event spans three bars and the Pattern Editor underneath shows 48 steps."></div>
+        <span class="tag l">Plain drag</span><span class="tag r">Alt + drag</span>
+        <div class="handle"></div>
+        <input type="range" min="0" max="100" value="50" step="1" aria-label="Drag to compare a plain drag and an Alt drag">
+      </div>
+      <p class="cap">The Project window on top is the same in both pictures; look at the Pattern Editor underneath.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 6. also handy -->
+<section id="handy">
+  <div class="wrap">
+    <p class="kicker">7–9 · Also handy</p>
+    <h2>Know what changes before you let go</h2>
+    <div class="handy">
+      <div class="block">
+        <figure class="demo paused" data-clip="warn">
+          <div class="frame">
+            <video muted loop playsinline preload="none" poster="media/warn-poster.webp" aria-label="Recording: two events share a pattern; dragging one edge shorter with Alt held shows a second line of cursor text and an orange frame on the other event."><source src="media/warn.mp4" type="video/mp4"></video>
+            <button class="bigplay" type="button" aria-label="Play"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M7 4.5v15l13-7.5z"/></svg></button>
+          </div>
+        </figure>
+        <h3>7 · See what else changes</h3>
+        <p>Events that share a pattern change together. While you drag with Alt held, the cursor text gets a second line, “Also changes 1 other event”, and those events get an orange frame. Only events that would sound different count. With Shift+Alt the line says the copy leaves them unchanged. Both appear once the mouse moves.</p>
+        <div class="chips"><span class="chip key">Alt + drag</span><span class="chip key">Shift + Alt + drag</span></div>
+      </div>
+      <div class="block">
+        <div class="note">
+          <h3>8 · Release in place</h3>
+          <p>Press the right edge, press Alt (or Shift+Alt), and let go without moving, or drag back to the same length. The pattern is set to the event's length, in a Size undo step of its own. Pressing the start edge does nothing.</p>
+          <div class="chips"><span class="chip key">press the edge</span><span class="chip key">Alt</span><span class="chip">release without moving</span></div>
+        </div>
+        <div class="note">
+          <h3>9 · Several events at once</h3>
+          <p>Resize more than one event together: Alt changes a shared pattern once, to the longest of the new lengths. Shift+Alt gives each event its own copy.</p>
+          <div class="chips"><span class="chip key">Alt</span><span class="chip">one shared pattern, longest length</span><span class="chip key">Shift + Alt</span><span class="chip">one copy each</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 7. settings and limits -->
+<section id="settings">
+  <div class="wrap">
+    <p class="kicker">Settings and limits</p>
+    <h2>What you can change, and what it does not do</h2>
+    <p class="sub">Find them in <span class="path">Settings &gt; Mods &gt; Currentern</span>. “Swap Alt and Shift+Alt” and the two tie settings apply at once. Enabling, disabling or updating the mod takes a restart.</p>
+    <table class="tbl">
+      <thead><tr><th>Setting</th><th>Default</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td>Maximum pattern steps</td><td class="def">2,048</td><td>Longest pattern or lane, in steps: 128 to 16,384. Lowering it never shortens existing patterns; it only limits new growth.</td></tr>
+        <tr><td>Alt-resize sets the pattern length</td><td class="def">on</td><td>Turns Alt and Shift+Alt resize on or off.</td></tr>
+        <tr><td>Swap Alt and Shift+Alt</td><td class="def">off</td><td>Alt alone makes the copy and Shift+Alt sets the shared pattern, in the release, release in place and the drag tip. Needs the setting above.</td></tr>
+        <tr><td>Wrap a crossing tie round on an Alt cut</td><td class="def">off</td><td>Off: a tie that crosses the cut ends at the cut. On: it is wrapped round to the first steps, as Cubase's own step count boxes do.</td></tr>
+        <tr><td>Clear leftover tie steps on an Alt cut</td><td class="def">on</td><td>Clears the silent leftovers of broken ties first, so Cubase's tie repair does not silence a note or lengthen a single note. Off: Cubase's own behaviour.</td></tr>
+      </tbody>
+    </table>
+    <ul class="nots">
+      <li>Projects with patterns over 128 steps open and play in plain Cubase 16, but editing steps from 128 on in an unmodified Pattern Editor can crash or misdraw. Keep Currentern on when you edit them, or convert long patterns to MIDI Parts before you share the project.</li>
+      <li>Press Alt after the mouse button is down. Held at mouse-down on the edge, Cubase starts its own Repeat Event or Split, and no resize happens.</li>
+      <li>Keyboard nudges (Alt+Arrow key commands) do not unroll, and a resize without Alt, or with Ctrl, is plain Cubase.</li>
+      <li>A repeat rounds the new pattern length up so tied notes and lane loops stay whole, so the pattern can end up a little longer than the event (30 steps can become 32).</li>
+      <li>Alt-resize is skipped, and logged, for a pattern at the maximum step count, for swing that cannot keep its phase in repeated copies, and for a Fit lane that cannot be cut exactly. Shift+Alt does nothing at 1,000 patterns.</li>
+      <li>Ties on a cut have their own rules; the README has the full list.</li>
+      <li>Only Cubase Pro 16.0.5 (16.0.5.174) is supported.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 8. get it -->
+<section id="get" class="get">
+  <div class="wrap">
+    <h2>Get Currentern</h2>
+    <p class="sub" style="margin-inline:auto">Open source (GPLv3). Download the zip from the latest release, then follow the steps above.</p>
+    <div class="cta">
+      <a class="btn" href="https://github.com/Cubays/cubays-currentern/releases/latest">Download the zip</a>
+      <a class="btn ghost" href="https://github.com/Cubays/cubays-currentern#readme">Read the README</a>
+    </div>
+    <p class="req">Needs Cubase Pro 16.0.5 (licensed) and Cubays. Found a problem? <a href="https://github.com/Cubays/cubays-currentern/issues">Open an issue</a>.</p>
+  </div>
+</section>
+
+<section style="padding:0 0 40px;border-top:0">
+  <div class="wrap">
+    <details>
+      <summary>About the pictures</summary>
+      <p>All recordings are screen captures of Cubase Pro 16.0.5 with Currentern 1.0.0 running, in the English interface, with Cubase's own Retrologue as the instrument. The events and steps were set up for the demo; the behaviour shown is what the mod does, and Alt and Shift+Alt were pressed in the middle of the drag, as in real use. The Pattern Editor is a separate window, so each clip joins two captures: the Project window on top and the Pattern Editor underneath. The mouse pointer, the click rings, the key labels and the “Pattern Editor: N steps” labels were drawn onto the recordings afterwards, from the steps that drove each take; they match what happened on screen but Cubase itself does not show them. The undo at the end of each clip was made with Edit &gt; Undo; the Ctrl + Z label shows its shortcut. Each clip ends in its starting state. The step-count picture and the settings card are plain cut-outs of the screen.</p>
+    </details>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Currentern is not affiliated with Steinberg. A licensed copy of Cubase is required; Cubays never touches Cubase's licensing. Cubase and Steinberg are trademarks of Steinberg Media Technologies GmbH. Currentern is free software under the GPLv3 with the Cubays mod exception.</p>
+  </div>
+</footer>
+
+<script>
+(function(){
+  "use strict";
+  var reduce=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ---------- clips: cue points (seconds, caption) ---------- */
+  var CLIPS={
+    repeat:{src:"media/repeat.mp4",poster:"media/repeat-poster.webp",cues:[
+      [0,"One bar, 16 steps, selected"],
+      [1.2,"Drag the right edge to the right"],
+      [2.2,"Press Alt while you drag"],
+      [3.2,"Release: three bars, and the pattern is 48 steps"],
+      [4.5,"One undo: back to one bar and 16 steps"]]},
+    cut:{src:"media/cut.mp4",poster:"media/cut-poster.webp",cues:[
+      [0,"Three bars, 48 steps"],
+      [1.2,"Drag the right edge to the left"],
+      [2.3,"Press Alt while you drag"],
+      [3.8,"Release: 1.5 bars, cut to exactly 24 steps"],
+      [5.4,"One undo: back to 48 steps"]]},
+    copy:{src:"media/copy.mp4",poster:"media/copy-poster.webp",cues:[
+      [0,"Two events share pattern 1"],
+      [0.9,"Drag the left event's right edge"],
+      [1.8,"Press Shift+Alt: the tip says the other event stays as it is"],
+      [2.6,"Release: this event now has its own pattern, 2 (24 steps)"],
+      [4.3,"One undo: back to one shared pattern"]]},
+    warn:{src:"media/warn.mp4",poster:"media/warn-poster.webp",cues:[
+      [0,"Two events share one pattern; the left one is selected"],
+      [0.9,"Drag its right edge shorter"],
+      [2.0,"Press Alt: the tip names the other event, which gets an orange frame"],
+      [4.1,"Release: the shared pattern is cut to 8 steps"],
+      [5.9,"One undo: back to 16 steps"]]}
+  };
+
+  var ICON_PLAY='<svg class="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M7 4.5v15l13-7.5z"/></svg>';
+  var ICON_PAUSE='<svg class="i-pause" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4.5h4v15H6zM14 4.5h4v15h-4z"/></svg>';
+  function fmt(t){t=Math.max(0,t||0);var m=Math.floor(t/60),s=Math.floor(t%60);return m+":"+(s<10?"0":"")+s;}
+  function updatePP(d){
+    if(!d)return;var b=d.querySelector(".pp");if(!b)return;
+    b.setAttribute("aria-label",d.classList.contains("paused")?"Play":"Pause");
+  }
+
+  /* ---------- demo player ---------- */
+  function Demo(el,withControls){
+    var self=this;
+    this.el=el;this.v=el.querySelector("video");this.clip=el.getAttribute("data-clip");
+    this.inView=true;this.userPaused=reduce;
+    var frame=el.querySelector(".frame");
+    this.big=el.querySelector(".bigplay");
+    var bar=document.createElement("div");bar.className="bar";
+    bar.innerHTML='<button class="pp" type="button">'+ICON_PLAY+ICON_PAUSE+'</button><input class="scrub" type="range" min="0" max="1000" value="0" step="1"><span class="time">0:00 / 0:00</span>';
+    el.appendChild(bar);
+    this.pp=bar.querySelector(".pp");this.scrub=bar.querySelector(".scrub");this.time=bar.querySelector(".time");
+    this.list=document.createElement("ol");this.list.className="cues";el.appendChild(this.list);
+    this.pp.addEventListener("click",function(){self.toggle();});
+    this.big.addEventListener("click",function(){self.userPaused=false;self.play();});
+    this.v.addEventListener("click",function(){self.toggle();});
+    this.scrub.addEventListener("input",function(){
+      var d=self.v.duration||0;self.v.currentTime=d*self.scrub.value/1000;self.userPaused=true;self.v.pause();self.sync();
+    });
+    this.v.addEventListener("play",function(){el.classList.remove("paused");updatePP(el);});
+    this.v.addEventListener("pause",function(){el.classList.add("paused");updatePP(el);});
+    this.v.addEventListener("timeupdate",function(){self.sync();});
+    this.v.addEventListener("loadedmetadata",function(){self.sync();});
+    el.addEventListener("keydown",function(e){
+      if(e.key===" "&&e.target===self.v){e.preventDefault();self.toggle();}
+    });
+    el.tabIndex=-1;
+    el._demo=this;
+    this.load(this.clip,true);
+    if("IntersectionObserver" in window){
+      new IntersectionObserver(function(es){
+        es.forEach(function(en){self.inView=en.isIntersecting;self.auto();});
+      },{threshold:.35}).observe(el);
+    }
+  }
+  Demo.prototype.load=function(name,initial){
+    var c=CLIPS[name];if(!c)return;
+    this.clip=name;this.el.setAttribute("data-clip",name);
+    var src=this.v.querySelector("source");
+    if(!initial||src.getAttribute("src")!==c.src){src.setAttribute("src",c.src);this.v.setAttribute("poster",c.poster);this.v.load();}
+    this.renderCues();this.sync();
+  };
+  Demo.prototype.renderCues=function(){
+    var self=this,c=CLIPS[this.clip];this.list.innerHTML="";
+    c.cues.forEach(function(q,i){
+      var li=document.createElement("li"),b=document.createElement("button");
+      b.type="button";b.innerHTML="<b>"+(i+1)+"</b><span></span>";
+      b.lastChild.textContent=q[1];
+      b.addEventListener("click",function(){self.v.currentTime=q[0];self.userPaused=true;self.v.pause();self.sync();});
+      li.appendChild(b);self.list.appendChild(li);
+    });
+  };
+  Demo.prototype.sync=function(){
+    var d=this.v.duration||0,t=this.v.currentTime||0;
+    if(d)this.scrub.value=Math.round(1000*t/d);
+    this.time.textContent=fmt(t)+" / "+fmt(d);
+    var c=CLIPS[this.clip],idx=0;
+    for(var i=0;i<c.cues.length;i++){if(t>=c.cues[i][0]-0.05)idx=i;}
+    [].forEach.call(this.list.querySelectorAll("button"),function(b,i){b.classList.toggle("on",i===idx);});
+  };
+  Demo.prototype.play=function(){var p=this.v.play();if(p&&p.catch)p.catch(function(){});};
+  Demo.prototype.toggle=function(){if(this.v.paused){this.userPaused=false;this.play();}else{this.userPaused=true;this.v.pause();}};
+  Demo.prototype.auto=function(){
+    if(!this.inView){this.v.pause();return;}
+    if(!this.userPaused&&this.v.paused&&!document.hidden)this.play();
+  };
+  var demos=[];
+  [].forEach.call(document.querySelectorAll(".demo"),function(el){demos.push(new Demo(el));});
+  document.addEventListener("visibilitychange",function(){
+    demos.forEach(function(d){if(document.hidden)d.v.pause();else d.auto();});
+  });
+
+  /* ---------- gesture tabs: one shared frame ---------- */
+  var gdemo=document.getElementById("gesture-demo");
+  document.getElementById("gesture-cues").appendChild(gdemo._demo.list);
+  var tabs=[].slice.call(document.querySelectorAll(".tabs [role=tab]"));
+  function selectTab(t,focus){
+    var name=t.getAttribute("data-clip");
+    tabs.forEach(function(x){x.setAttribute("aria-selected",x===t?"true":"false");x.tabIndex=x===t?0:-1;});
+    [].forEach.call(document.querySelectorAll(".gesture-text"),function(g){g.hidden=g.getAttribute("data-for")!==name;});
+    var d=gdemo._demo;d.userPaused=reduce;d.load(name);
+    d.v.setAttribute("aria-label","Recording: "+t.textContent.replace(/^\d+ · /,""));
+    if(!reduce)d.play();
+    if(focus)t.focus();
+  }
+  tabs.forEach(function(t,i){
+    t.tabIndex=i===0?0:-1;
+    t.addEventListener("click",function(){selectTab(t);});
+    t.addEventListener("keydown",function(e){
+      var k=e.key,n=tabs.length,j=-1;
+      if(k==="ArrowRight")j=(i+1)%n;else if(k==="ArrowLeft")j=(i+n-1)%n;
+      if(j>=0){e.preventDefault();selectTab(tabs[j],true);}
+    });
+  });
+
+  /* ---------- before / after ---------- */
+  var ba=document.getElementById("ba"),bar=ba.querySelector("input"),btns=[].slice.call(document.querySelectorAll("[data-ba]"));
+  function setPos(p){
+    ba.style.setProperty("--pos",p+"%");bar.value=p;
+    btns.forEach(function(b){b.setAttribute("aria-pressed",String(+b.getAttribute("data-ba")===+p));});
+  }
+  bar.addEventListener("input",function(){setPos(+bar.value);});
+  btns.forEach(function(b){b.addEventListener("click",function(){
+    var to=+b.getAttribute("data-ba"),from=+bar.value;
+    if(reduce){setPos(to);return;}
+    var t0=null;
+    (function step(ts){t0=t0||ts;var k=Math.min(1,(ts-t0)/380),e=1-Math.pow(1-k,3);setPos(Math.round(from+(to-from)*e));if(k<1)requestAnimationFrame(step);})(performance.now());
+  });});
+  setPos(50);
+
+  /* ---------- start ---------- */
+  if(!reduce){
+    // autoplay starts once the first frame is ready; the observer pauses clips that are off screen
+    demos.forEach(function(d){d.auto();});
+  }
+})();
+</script>
+</body>
+</html>

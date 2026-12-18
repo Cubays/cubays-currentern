@@ -40,9 +40,6 @@ bool resolveAllSymbols()
     };
 
     // Caps & Controllers
-    R(g_syms.setNrOfSteps,          "PatternEditorModel::setNrOfSteps");
-    R(g_syms.setLaneNrOfSteps,      "PatternEditorModel::setLaneNrOfSteps");
-    R(g_syms.createSetNrOfStepsCmd, "PatternEdits::createSetNrOfStepsCommand");
     R(g_syms.getValueByTag,         "UValueContainer::getValueByTag");
 
     // Selection & Pattern Model helpers
@@ -155,7 +152,6 @@ bool resolveAllSymbols()
     R(g_syms.switchPatternCmdCtor,     "MSwitchPatternCommand::ctor");
     R(g_syms.vtAppendPatCmd0,          "AppendExistingPatternCommand::vftable0");
     R(g_syms.vtAppendPatCmd16,         "AppendExistingPatternCommand::vftable16");
-    R(g_syms.patternDefaultsCacheInst, "PatternDefaultsCache::instance");
 
     // In-place trigger: optional, without them follows-event still works and only the in-place hook stays off.
     g_syms.sizeEventManipulate = g_host->resolve("PSizeEventManipulator::manipulate");

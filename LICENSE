@@ -5,8 +5,9 @@ Copyright (C) 2026 Cubays
   GNU GPL version 3 (the full text follows below), plus the additional permissions in
       LICENSE-EXCEPTION (GPLv3 section 7): this mod's code.
   MIT (see sdk/LICENSE):
-      sdk/include - the Cubays mod SDK header cubays.h, copied from Cubays (sdk/CUBAYS_VERSION).
-  GPLv3 like the Cubays docs: sdk/docs/MODS.md, the Cubays guide for mod authors.
+      sdk/include - the Cubays mod SDK headers (cubays.h and the others in sdk/include/cubays), copied from
+      Cubays (sdk/CUBAYS_VERSION).
+  GPLv3 like the Cubays docs: sdk/docs/MODS.md, the Cubays guide for mod authors, and sdk/docs/API-INDEX.md.
 
 The Cubays build rules in cmake/CubaysMod.cmake are under the same GPLv3 + LICENSE-EXCEPTION.
 
