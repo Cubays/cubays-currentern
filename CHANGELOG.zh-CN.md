@@ -1,6 +1,12 @@
-[English](CHANGELOG.md) | 简体中文
+[English](CHANGELOG.md) | 简体中文 | [繁體中文](CHANGELOG.zh-TW.md) | [日本語](CHANGELOG.ja.md)
 
 # 更新日志
+
+## 1.2.0 - 2026-12-19
+
+### 改动
+- **不兼容：** 改为在 Cubase Pro 16.0.10.208 上运行，不再支持 16.0.5.174；仍使用 Cubase 16.0.5 时请保留 1.0
+- 需要 Cubays 1.2.0 或更新版本
 
 ## 1.0.0 - 2026-12-18
 

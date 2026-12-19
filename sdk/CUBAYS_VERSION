@@ -1,5 +1,5 @@
 Cubays mod SDK (include/cubays: cubays.h and the other SDK headers, MIT)
-Cubays version: 1.0.0
+Cubays version: 1.2.0
 CUBAYS_API_VERSION: 4
 
 The headers are the files from Cubays with two reference rewrites: docs/MODS.md -> sdk/docs/MODS.md, and the mention

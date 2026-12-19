@@ -8,7 +8,7 @@
 
 Pattern Editor で 128 ステップを超えるパターンを使えるようにし、さらにパターンイベントを Alt でサイズ変更すると、そのパターンをイベントの長さまで繰り返すか、カットします。
 
-Cubase Pro 16.0.5.174 と Cubays 1.0.0 以降が必要です。
+Cubase Pro 16.0.10.208 と Cubays 1.2.0 以降が必要です。
 
 ## 機能
 
@@ -18,7 +18,7 @@ Pattern Editor の 128 ステップの制限を解除し（最大 16,384 ステ�
 
 ## インストール
 
-1. Cubays と Cubase Pro 16.0.5.174（対応する唯一のビルド）をインストールします。
+1. Cubays と Cubase Pro 16.0.10.208（対応する唯一のビルド）をインストールします。
 
    Currentern は Steinberg とは無関係です。正規ライセンスの Cubase が必要です。Currentern も Cubays も、Cubase のライセンス管理には一切手を加えません。
 2. Cubase で Settings > Mods を開いて「Install .zip」を選び、Currentern のリリース zip を選びます（または `%APPDATA%\Cubays\mods\` に展開します）。

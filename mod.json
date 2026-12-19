@@ -1,15 +1,15 @@
 {
   "id": "currentern",
   "name": "Currentern",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "repo": "Cubays/cubays-currentern",
-  "minCubays": "1.0.0",
+  "minCubays": "1.2.0",
   "author": "Cubays",
   "description": {
     "en": "Patterns past 128 steps in the Pattern Editor, and an explicit unroll: Alt-resize a pattern event to repeat or cut its pattern to the event length. Note: projects with patterns over 128 steps play in stock Cubase, but need Currentern to edit safely in the Pattern Editor.",
     "zh": "解除 Pattern Editor 的 128 步上限，并提供显式展开：按住 Alt 拉伸 Pattern 事件，把 Pattern 重复或截短到事件长度。注意：包含超过 128 步 Pattern 的工程在原版 Cubase 中可正常播放，但在 Pattern Editor 中编辑时需要启用 Currentern。"
   },
-  "cubase": ["16.0.5.174"],
+  "cubase": ["16.0.10.208"],
   "dll": "currentern.dll",
   "hotReload": false,
   "keepHooksOnExit": true,

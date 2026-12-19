@@ -8,7 +8,7 @@
 
 解除 Pattern Editor 的 128 步上限，并支持按住 Alt 拉伸 Pattern 事件，把 Pattern 重复或截短到事件长度。
 
-需要 Cubase Pro 16.0.5.174 和 Cubays 1.0.0 或更高版本。
+需要 Cubase Pro 16.0.10.208 和 Cubays 1.2.0 或更高版本。
 
 ## 功能
 
@@ -18,7 +18,7 @@
 
 ## 安装
 
-1. 安装 Cubays 和 Cubase Pro 16.0.5.174（唯一支持的版本）。
+1. 安装 Cubays 和 Cubase Pro 16.0.10.208（唯一支持的版本）。
 
    Currentern 与 Steinberg 没有隶属关系。需要一份正版授权的 Cubase；Currentern 和 Cubays 都不接触 Cubase 的授权。
 2. 在 Cubase 中打开 Settings > Mods，选择 "Install .zip"，再选 Currentern 的发布 zip（也可以把它解压到 `%APPDATA%\Cubays\mods\`）。

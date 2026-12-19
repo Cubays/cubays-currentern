@@ -1,4 +1,4 @@
-English | [简体中文](ROADMAP.zh-CN.md)
+English | [简体中文](ROADMAP.zh-CN.md) | [繁體中文](ROADMAP.zh-TW.md) | [日本語](ROADMAP.ja.md)
 
 # Currentern Roadmap
 

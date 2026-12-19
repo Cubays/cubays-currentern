@@ -6,7 +6,7 @@ Intro page with short demos: <https://cubays.github.io/cubays-currentern/>
 
 Patterns past 128 steps in the Pattern Editor, plus Alt-resize of a pattern event to repeat or cut its pattern to the event length.
 
-Needs Cubase Pro 16.0.5.174 and Cubays 1.0.0 or later.
+Needs Cubase Pro 16.0.10.208 and Cubays 1.2.0 or later.
 
 ## What it does
 
@@ -16,7 +16,7 @@ Try it: in the Project window, drag a pattern event's right edge to a longer len
 
 ## Install
 
-1. Install Cubays and Cubase Pro 16.0.5.174 (the only supported build).
+1. Install Cubays and Cubase Pro 16.0.10.208 (the only supported build).
 
    Currentern is not affiliated with Steinberg. A licensed Cubase is required; neither Currentern nor Cubays touches Cubase's licensing.
 2. In Cubase, open Settings > Mods and choose "Install .zip", then pick the Currentern release zip (or unpack it into `%APPDATA%\Cubays\mods\`).
@@ -82,6 +82,6 @@ cmake -S . -B build -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build build
 ```
 
-The staged mod folder (`mod.json`, `currentern.dll`, `CHANGELOG.md`, `CHANGELOG.zh-CN.md`) and `currentern-1.0.0.zip` come out in `dist\`. To install, copy
+The staged mod folder (`mod.json`, `currentern.dll`, `CHANGELOG.md`, `CHANGELOG.zh-CN.md`) and `currentern-1.2.0.zip` come out in `dist\`. To install, copy
 `dist\currentern` to `%APPDATA%\Cubays\mods\currentern`, or use Cubays' "Install .zip". The mod is built against the Cubays mod
 SDK in `sdk/` (MIT); `sdk/CUBAYS_VERSION` names the Cubays version that copy came from. The guide for mod authors is `sdk/docs/MODS.md` (task index: `sdk/docs/API-INDEX.md`).

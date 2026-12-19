@@ -1,4 +1,4 @@
-[English](ROADMAP.md) | 简体中文
+[English](ROADMAP.md) | 简体中文 | [繁體中文](ROADMAP.zh-TW.md) | [日本語](ROADMAP.ja.md)
 
 # Currentern 更新路线图
 

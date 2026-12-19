@@ -117,6 +117,8 @@ Keeping this file true: when a function is added to `CuHost`, add its row here a
 | list, make, change, remove or move modulation connections | `modulationList`, `modulationConnect`, `modulationSet`, `modulationRemove`, `modulationRetarget` | [Modulation connections](MODS.md#modulation-connections-cubays-0100) |
 | read a modulator's outputs | `modulatorOutputs` | [Modulation connections](MODS.md#modulation-connections-cubays-0100) |
 | host Cubase's Modulators panel of a track in my canvas | `trackModPanel` | [Track Modulators panel](MODS.md#track-modulators-panel-cubays-0140) |
+| discover instruments/inserts, read/write VST3 state, check editor-open, and observe restart/preset-load events (Cubays 1.2.0, experimental) | `cubays.exp.plugins`: `exists`, `describe`, `list`, `editorOpen`, `deviceIdOfInsert`, `paramTagBase`, `inSynthSetFx`, `readState`, `writeState`, `pickAutomatableParam`, `subscribeEvents`, `unsubscribeEvents` | [`cubays.exp.plugins` v1](MODS.md#cubaysexpplugins-v1-cubaysservice_pluginsh-experimental) |
+| observe/gate MixConsole History parameter edits, commit idle, undo/redo/free, and build carrier entries (Cubays 1.2.0, experimental) | `cubays.exp.mixer_history`: `subscribe`, `unsubscribe`, `hostClockSec`, `trackerState`, `readGateValueNormalized`, `changeInfo`, `resetMergeWindow`, `listPendingKeys`, `listStagedKeys`, `probeKey`, `erasePendingKey`, `eraseStagedKey`, `flushStaged`, `pushValueCarrier`, `retitleChange` | [`cubays.exp.mixer_history` v1](MODS.md#cubaysexpmixer_history-v1-cubaysservice_mixer_historyh-experimental) |
 
 ## Project
 
@@ -130,7 +132,7 @@ Keeping this file true: when a function is added to `CuHost`, add its row here a
 
 ## Editing
 
-No API yet: events, selection and colour editing are planned as core categories and today exist only inside single mods. Until then, use [Internals](#internals).
+Colour editing has experimental services, listed under [Internals](#internals): [`cubays.exp.color`](MODS.md#cubaysexpcolor-v1-cubaysservice_colorh) and [`cubays.exp.color_popup`](MODS.md#cubaysexpcolor_popup-v1-cubaysservice_color_popuph). No API yet: events and selection are planned as core categories and today exist only inside single mods. Until then, use [Internals](#internals).
 
 ## Commands
 
@@ -156,3 +158,6 @@ No API yet: events, selection and colour editing are planned as core categories 
 | use Cubase internals the core does not offer yet: the format, the folder and what is forbidden (rules, no function) | `src/cubase/` adapter and touchpoint table | [Rules for a mod's own internals](MODS.md#rules-for-a-mods-own-internals) |
 | start a new mod: split, probe, moving touchpoints into core and service graduation (rules, no function) | `src/cubase/`, `cubays.exp.*` | [Starting a new mod](MODS.md#starting-a-new-mod) |
 | (not for mods) the loader's own UI module hook | `loaderApi` | [Internals](MODS.md#internals-layer-3) |
+| read/append/replace/delete project palette slots, read/set track colours, run standalone track live preview, or embed Cubase's native HSV picker (experimental) | `cubays.exp.color`: `paletteInfo`, `paletteGet`, `paletteFind`, `paletteAppend`, `paletteReplace`, `paletteDelete`, `trackColorGet`, `tracksColorSet`, `trackPreviewBegin`, `previewSet`, `previewFlush`, `previewEnd`, `pickerCreate`, `pickerCreateView`, `pickerFromSite`, `pickerRead`, `pickerWrite`, `pickerRelease` | [`cubays.exp.color` v1](MODS.md#cubaysexpcolor-v1-cubaysservice_colorh) |
+| attach to Cubase colour popups (Colorize, track, event, Add Track), watch swatch/Default changes, hit-test cells, or run popup-scoped live preview and atomic slot delete (experimental) | `cubays.exp.color_popup`: `attach`, `detach`, `info`, `readTargetColor`, `selectColorAt`, `paletteGet`, `paletteFind`, `paletteAppend`, `applySlot`, `deleteSlot`, `raiseMaxOnOpen`, `watch`, `unwatch`, `hitTest`, `previewPreflight`, `previewBegin`, `previewSet`, `previewFlush`, `previewEnd`, `previewCheck` | [`cubays.exp.color_popup` v1](MODS.md#cubaysexpcolor_popup-v1-cubaysservice_color_popuph) |
+| enable/disable a bound skin controller value, get a skin view's Win32 HWND, or safely close a popup/panel window (experimental) | `cubays.exp.skin`: `valueSetActive`, `valueIsActive`, `viewWindowHwnd`, `viewCloseWindow` | [`cubays.exp.skin` v1](MODS.md#cubaysexpskin-v1-cubaysservice_skinh) |
