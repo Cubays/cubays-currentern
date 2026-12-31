@@ -206,4 +206,7 @@ function(cubays_add_mod id)
   # README.md, a CHANGELOG, skin/ or docs/ alone is staged too. build-mod.ps1 -Mod builds both ${id} and ${id}-stage.
   add_custom_target(${id}-stage ALL ${cmds} COMMENT "Staging ${id} ${ver}")
   add_dependencies(${id}-stage ${id} ${id}-stage-prep)
+  # The prep empties ${out}: only after the DLL and what it depends on (a parallel generator would start it at once and a
+  # failed build would have lost the staged mod).
+  add_dependencies(${id}-stage-prep ${id})
 endfunction()

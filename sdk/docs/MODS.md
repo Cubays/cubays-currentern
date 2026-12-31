@@ -1,5 +1,7 @@
 # Writing Cubays mods
 
+New to mods? Start with the [getting-started guide](https://github.com/Cubays/cubays-mod-template/blob/main/GETTING-STARTED.md) in the mod template: from the template to a mod loaded in Cubase, then the practices for every mod and for Cubase internals, a checklist before publishing and what to do when a mod does not load.
+
 A mod is a folder in `%APPDATA%\Cubays\mods\<id>\`. The folder name must equal `id` in
 `mod.json`. A release is a zip with that one top folder (same rule as Patchbay), installable
 from **Settings > Mods** ("Install .zip"; the **Mods** tab in the Lower Zone shows the same page) or by unpacking it into `mods\`.
@@ -65,10 +67,11 @@ which opens that file in the default web browser, offline and always the page of
 
 | key | meaning |
 |---|---|
+| `id` | the mod's id: the name of its folder in `mods\`, the tag of its log lines and the prefix of its command ids. At most 64 characters of letters, digits, `-`, `_` and `.`; starts with a letter or digit, does not end with `.`; the part before the first `.` is no Windows device name (`con`, `nul`, `com1`, ...); never `cubays` or `cubays.<anything>`, in any case. Install .zip and updates refuse an id outside these rules, and the loader skips a folder whose id is `cubays` or `cubays.<anything>`. It never changes once published (see *Key commands*). |
 | `name` | display name: a plain string (English) or `{ "en": "...", "zh": "..." }`; a missing `zh` falls back to `en` (and an empty name falls back to `id`). Settings > Mods, Lower Zone placeholders and notices show the name for Cubase's UI language. |
 | `description` | one line: a plain string (English) or `{ "en": "...", "zh": "..." }`; a missing `zh` shows `en`. Settings > Mods shows the text for Cubase's UI language. |
 | `repo` | optional `"owner/name"` of the GitHub repository whose releases carry this mod (see *Updates and the changelog*). Without it the update check skips the mod. |
-| `minCubays` | optional minimum Cubays version this mod needs (`"0.3.0"`: the core that has the API the mod calls without a `CU_HOST_HAS_FN` guard). Installing a zip (or an update) that needs a newer core is refused with a message that names both versions; the same check runs for updates found by the update check. Empty = any. |
+| `minCubays` | optional: the oldest Cubays the mod runs on (`"1.2.0"`). Installing a zip (or an update) that needs a newer core is refused with a message that names both versions; the same check runs for updates found by the update check. A mod folder copied into `mods\` by hand is not checked, so a mod still checks every function it calls with `CU_HOST_HAS_FN` before it registers anything. A pre-release of Cubays (`1.3.0-pre.1`) ranks below its release: a mod to try on it says `"1.3.0-pre.1"`, not `"1.3.0"`. Empty = any. |
 | `cubase` | Cubase builds the mod's own internals were verified on: only a mod with a touchpoint table (see [Rules for a mod's own internals](#rules-for-a-mods-own-internals)) lists them. `16.0.10` matches Cubase 16.0.10 (file version `16.0.10.<build>`) and nothing else; `16.0.10.208` pins one build. A mod that reaches Cubase only through core services leaves it empty and sets `minCubays`: the core runs no mod on a Cubase build without a verified map, and a core update that adds the map runs the mod unchanged. Empty = any. A mismatch keeps the mod off and Settings > Mods says why. |
 | `dll` | native part. The loader runs a **shadow copy** of it (`%LOCALAPPDATA%\Cubays\shadow`), with the mod folder on the DLL search path for its own dependencies. Use `H->modDir` to find your files, never the DLL's own path. |
 | `skin` | XML files merged into Cubase's live skin before mods start. Use unique template names (prefix with your id); existing templates are not replaced. |
@@ -79,14 +82,14 @@ which opens that file in the default web browser, offline and always the page of
 | `zones` | optional array of supported zones (`"lower"`, `"right"`, `"left"`, `"channel"`, e.g. `["lower", "right"]`). Lets Settings > Mods display the **Location** selector even while the mod is disabled. Runtime calls to `zoneTabRegisterIn` also declare supported zones. |
 | `defaultZone` | optional `"lower"` (default), `"right"`, `"left"` or `"channel"`: initial zone when a multi-zone mod has no saved user choice in `mods.json`. |
 
-The id `cubays` is reserved. Enable/disable state and per-mod zone placement live in
+The ids `cubays` and `cubays.<anything>` are reserved (see the `id` row). Enable/disable state and per-mod zone placement live in
 `%APPDATA%\Cubays\mods.json` (`{"disabled": ["id"], "zones": {"id": "right"}}`), written by
 **Settings > Mods** (and the Lower Zone Mods tab). Toggling a mod or switching its Location there applies live without
 restarting Cubase.
 
 **Version numbers.**
-- Cubays' own (official) mods number `MAJOR.MINOR` after the lowest Cubays `MAJOR.MINOR` they need and set `minCubays` to the
-  same `X.Y.0`; fixes inside that step only raise the patch number.
+- Cubays' own (official) mods number by their own changes, not after Cubays: a fix raises the patch number, a new feature the
+  minor. `minCubays` alone says which Cubays a mod needs.
 - Third-party mods must declare `minCubays`, and `cubase` as well when they have their own Cubase internals. A mod that
   reaches Cubase only through core services numbers its versions freely. A mod with its own Cubase internals stays below
   1.0.0 until it is [merge-ready](#merge-ready-internals): a convention the author follows, the core checks nothing.
@@ -95,8 +98,9 @@ restarting Cubase.
 - Keep the mod's name in English in every language: in `name`, its zone tab title and its window titles. A translated name
   is still allowed. Cubays' own mods always use the English name.
 - Write the mod's text in English first; every other language is a translation of the English text.
-- Offer the mod's other text (labels, tooltips, messages, settings, `description`) in the languages Cubase offers. Use
-  Cubase's own wording for Cubase's terms (see [Cubase localization](#cubase-localization)).
+- Offer the mod's other text (labels, tooltips, messages, settings, `description`) in the languages Cubase offers that
+  Cubays can show (today `en` and `zh`: `mod.json` text takes these two, and `uiLanguage()` answers `"zh"` or `"en"`).
+  Use Cubase's own wording for Cubase's terms (see [Cubase localization](#cubase-localization)).
 
 **Mods tab.** Cubays' own **Mods** tab is a Lower Zone tab of its own (beside MixConsole) showing the same page as
 Settings > Mods, with its own search. **Settings > Mods > Cubays > Mods tab** puts it in the Lower Zone (default) or
@@ -157,8 +161,8 @@ A release of a mod is a GitHub release whose tag is its version (`v1.2.0` or `1.
 `<digest>  <zip name>`). The download is checked against the `.sha256` before anything is installed; a release without it
 cannot be installed from the page. The zip goes through the normal install path: the mod must be the one that asked, it
 must run on this core (`minCubays`), a mod the user switched off stays off, and one that cannot reload applies at the next
-Cubase restart. `tools/publish_mod.py <id> --zip <dist>` writes the zip and its `.sha256` and refuses a zip without the
-CHANGELOG files. Cubays itself updates through its setup (`Cubays-Setup-<version>.exe` and `.sha256`): **Install Update**
+Cubase restart. The [mod template](https://github.com/Cubays/cubays-mod-template)'s `build.ps1` writes the zip (with the
+CHANGELOG files) and its `.sha256`. Cubays itself updates through its setup (`Cubays-Setup-<version>.exe` and `.sha256`): **Install Update**
 downloads it, checks it and starts it, and the setup asks for Cubase to be closed; the page says "Setup started" until Cubase has been restarted (a cancelled setup is offered again by **Check for updates**).
 
 **Changelog.** **Changelog** in a mod's row (and in the **Cubays** section for the core) shows what changed in each version,
@@ -184,7 +188,7 @@ Settings > Mods, drawn with Cubase's own controls:
   { "key": "threshold", "type": "int", "label": { "en": "Threshold (px)", "zh": "阈值（像素）" },
     "default": 4, "min": 0, "max": 16 },
   { "key": "startCommand", "type": "text", "label": { "en": "Start command", "zh": "启动命令" },
-    "default": "claude", "maxLength": 260 }
+    "default": "pwsh", "maxLength": 260 }
 ]
 ```
 
@@ -193,7 +197,8 @@ Settings > Mods, drawn with Cubase's own controls:
 | `bool` | switch | `"true"` / `"false"` |
 | `choice` | radio buttons, one per entry of `options` | the chosen option's `value` |
 | `int` | number box, `min`..`max` | the integer, e.g. `"4"` |
-| `text` | text field (Cubase's `text-entry`), showing what `settingGet` returns (the default while nothing is stored) | the text, e.g. `"claude"` |
+| `button` (Cubays 1.3.0) | push button; [below](#buttons-and-live-choices) | none |
+| `text` | text field (Cubase's `text-entry`), showing what `settingGet` returns (the default while nothing is stored) | the text, e.g. `"pwsh"` |
 
 `label` (and the optional `hint`, shown as the tooltip) take `en` and `zh`; a missing `zh` shows the
 English text. An `int` may also carry `units` (same form, at most 64 bytes), the suffix of its number
@@ -203,7 +208,7 @@ read leniently: whitespace is ignored and case does not matter (`" True "`, `"TE
 leading digits (`"4px"` is 4) clamped to `min`..`max`; text that matches nothing shows the default. Read
 your values the same way; the page itself always writes the exact forms in the table. The core never
 interprets keys: values go to the mod's `settings\<id>.json`, the same file and keys `settingGet` /
-`settingSet` use. An entry with an unknown `type`, no `key`, a `choice` without usable `options`, an `int`
+`settingSet` use. An entry with an unknown `type`, no `key`, a `choice` without usable `options` (or `"liveOptions"`, below), an `int`
 without `min`/`max` or with `min > max` is skipped and logged; the others still show (at most 64 entries
 per mod; texts are cut to 256 bytes, hints to 2048).
 
@@ -250,6 +255,44 @@ int tok = H->settingSubscribe(H, onSettingChanged, nullptr);    // check CU_HOST
   (not for the mod's own `settingSet*`; for a `text` setting, only when the value `settingGet` returns changes). Returns a token (0 = failed); `settingUnsubscribe(token)` removes
   it, and it is removed when the mod unloads.
 
+#### Tab lights
+
+For canvas tabs in a Cubays strip, include <cubays/service_tab_light.h> and call cuGetTabLightApi(host) on the UI thread.
+If available, call api->set(host, tabId, CU_LIGHT_WORKING) at the start of a task and CU_LIGHT_IDLE at the end.
+The host animates the working light. Set only on transitions. Each mod controls its own tabs. Unloading clears the light.
+Native and hidden tabs have no strip indicator.
+
+### Buttons and live choices
+
+New in Cubays 1.3.0 (`minCubays` `1.3.0-pre.3`); an older core skips both entries (logged) and shows the others.
+
+```json
+{ "key": "add", "type": "button", "label": { "en": "Add Sample…", "zh": "添加采样…" }, "hint": { "en": "Opens a file" } },
+{ "key": "sample", "type": "choice", "liveOptions": true, "label": { "en": "Sample", "zh": "采样" },
+  "empty": { "en": "No sample yet.", "zh": "还没有采样。" } }
+```
+
+- **`button`**: `label` is its caption, `hint` its tooltip; it stores nothing. A click runs the mod's `settingSubscribe` callback with
+  the button's key. The callback may open a file dialog or a question box: until it returns, further clicks on this mod's buttons
+  do nothing. Buttons declared one after the other share a row, three at most. They are on the page only while the mod is switched on.
+- **`choice` with `"liveOptions": true`**: radio buttons like any choice, but the mod supplies the options while it runs, for a list of
+  files or devices. Hand over the whole list in `CubaysModMain` and whenever it changes; an open page follows:
+
+```cpp
+#include <cubays/service_settings.h>             // cubays.exp.settings v1, experimental; UI thread only
+
+const CuSettingsApi* st = cuGetSettingsApi(H);   // NULL on an older core
+CuSettingOption o[] = { { "kick.wav", "Kick" }, { "snare.wav", "Snare" } };   // value, label: copied by the call
+if (st) st->setOptions(H, "sample", o, 2);
+```
+
+  A value is compared exactly (at most 512 bytes, none twice), a label is shown as it is in every language and cut to 256 bytes; keep it
+  short, it has one line. At most 256 options (`CU_SETTINGS_MAX_OPTIONS`); a page stays handy up to about 30, so declare a long list
+  last. The chosen value is read, set and subscribed to like that of any choice. There is no `default`: while nothing is stored, or the
+  stored value is not among the options any more, the page shows the first one, so take the first one too. With no options the page
+  shows the `empty` text. The list stays on the page while the mod is switched off or reloads, until Cubase quits.
+- **Restore Defaults** leaves both alone.
+
 **Restore Defaults** (Cubays 1.2.0). A mod row that shows settings ends with a **Restore Defaults…** button, and so does Cubays'
 own section (Mods tab, automatic updates, install target, check frequency, download mirrors; a mod's own Auto update switch is on
 its row and stays). It asks first, naming the mod (Cancel is the default), then takes every setting the mod declares in `mod.json`
@@ -294,6 +337,15 @@ named in `mod.json` (other files in the folder are ignored):
 - nothing is unloaded while one of your callbacks is on the stack (for example while a dialog you
   opened is showing); the reload waits.
 
+Who undoes what, at unload and after a failed start (see *Native entry points*):
+
+| The core drops | `CubaysModExit` (and the mod's own failure path) undoes |
+|---|---|
+| event and setting subscriptions, key command handlers, service registrations, pictures loaded with `cubays.exp.image` and those shown with `cubays.exp.backdrop`, frames of `cubays.exp.marks`, the watch of `cubays.exp.meters`, popups of `cubays.exp.popup`, tab and Inspector section views (they show a placeholder until the same id is registered again), top-bar popups, embedded GUIs and child views it hosts for the mod, `postToUi` work that has not run, the mod's code patches | worker threads, Win32 timers, windows and other resources the mod created itself, hooks it placed in other DLLs, Cubase objects it changed through a touchpoint, and its own state |
+
+Work queued with `postToUi` that is dropped is never called, so a context allocated for it must be freed by the mod's
+teardown too, not only by the task.
+
 ## Native entry points
 
 ```cpp
@@ -337,6 +389,35 @@ or declines. `CU_HOST_HAS` / `CU_HOST_HAS_FN` also compare `apiVersion` with the
 reuses a slot, or grows the table, bumps `CUBAYS_API_VERSION` and, in the same commit, extends `CU_HOST_COMMON_SIZE_GEN` and
 `CU_HOST_FIELD_GEN` in `cubays.h` with a row for the new generation (`makeHostTable` applies them, nothing there changes).
 
+**Start order and a failed start.** Check first what changes nothing: every post-1.0 function the mod calls
+(`CU_HOST_HAS_FN`), the services it needs, and, for a mod with internals, the trust check and every touchpoint resolved.
+Then register. Hooks and code patches go in last, after everything that can fail, and every detour starts with a live
+gate (set when the start succeeded, cleared first in the teardown) so that it calls straight through while the mod is
+inactive or stopping.
+
+The hooks `CubaysModMain` installs on its own thread become active together, in one freeze of Cubase's threads (one freeze
+costs 100 ms or more, whatever the number of hooks). `hook` / `hookSymbol` returns 0 with `original` ready to call, and the
+Cubase function runs without the hook until the first of: the mod calls `subscribe`, `settingSubscribe`,
+`commandSetHandler` or `postToUi`; it calls [`enableHooks`](#cubaysinternals-v1-cubaysservice_internalsh-every-function-any-thread);
+code is patched (`patchCode`, `patchSymbol`, `repatchCodeBatch`); the core or another mod or thread installs a hook;
+`CubaysModMain` returns 0. Hooks installed after that, still in the start, wait again. A start that needs its hooks active
+(it writes a value into Cubase that they must handle) calls `enableHooks` first and returns non-zero when it answers -1. On
+a core before 1.3.0 each hook is active when `hook` returns. The variable `original` points to must live as long as the
+hook: a global, not a local of `CubaysModMain`.
+
+A non-zero return keeps the mod inactive: Settings > Mods shows that it did not start, the mod's own log line says why. A
+start whose hooks could not be enabled has failed too, whatever it returns. Then:
+
+- A mod that never called `hook` or `hookSymbol` and has no code patch left: the core drops what it registered, calls
+  `CubaysModExit` and unloads the DLL. Code patches are reverted first; if one cannot be, the mod is treated as below.
+- A mod that called `hook` or `hookSymbol` (even one that failed): an active hook cannot be removed, so the DLL stays mapped
+  until Cubase exits and `CubaysModExit` is **not** called; the core drops what the mod registered and calls it no more. Its
+  hooks that were not active yet are removed and their `original` set to `NULL`. The mod's failure path runs its own teardown
+  before it returns, and the detours of its active hooks stay in place behind the closed gate.
+- A zone tab or Inspector section registered by the failed start for the first time is removed; one that existed before
+  keeps its place and shows a placeholder until a start registers the same id again. A mod does not unregister its tabs
+  on a failure.
+
 Build with MSVC x64, `/MD`, release STL (`_ITERATOR_DEBUG_LEVEL=0`), and `NOMINMAX` if you include
 `<windows.h>`. `CubaysModMain` runs on the UI thread right after Cubase started its services: the skin
 is loaded, no project window exists yet.
@@ -358,13 +439,15 @@ here that explains them.
 | Drawing | canvas state and input, style colours and fonts, draw calls, tooltips |
 | Skin | skin XML templates, controllers and values, template extensions |
 | Tracks and plug-ins | tracks, inserts, parameters, Quick Controls, modulators |
-| Project | project folder, per-project data, Edit History |
-| Editing | events, selection, colour (no API yet) |
+| Project | project folder, the active project file (service), per-project data, Edit History |
+| Editing | tracks, parts, notes, audio events, selection, automation, colour (services) |
 | Commands | key commands |
-| Internals | symbols, hooks, code patches, services |
+| Services | the service tables: how to get one and guard its functions; each service belongs to the category it serves |
+| Internals | symbols, hooks, code patches, the `cubays.internals` checks, a mod's own internals |
 
 The older layer names still appear in the text: layer 1 is skin XML (*Skin*), layer 2 is the services (every category
-except *Skin* and *Internals*), layer 3 is *Internals*. Prefer layer 2.
+except *Skin* and *Internals*, the core services included), layer 3 is *Internals*. Prefer layer 2. A mod that uses
+core services but no internals needs no adapter, no touchpoint table and no `cubase` list.
 
 ## Basics
 
@@ -377,6 +460,8 @@ see the `dll` row of *mod.json*).
 
 - `log(self, level, fmt, ...)` writes one printf-style line to the Cubays log, tagged with the mod id. Levels:
   `CU_LOG_DEBUG`, `CU_LOG_INFO`, `CU_LOG_WARN`, `CU_LOG_ERROR` (any other value is logged as INFO). Any thread.
+  DEBUG lines are written only when the log level is `debug`: the environment variable `CUBAYS_LOG_LEVEL=debug` set
+  before Cubase starts, or `"logLevel": "debug"` in `style.json` (see *Loader configuration*); the variable wins.
 - `postToUi(self, fn, ctx)` runs `fn(ctx)` later on Cubase's UI thread. Any thread. It never runs inside the call (see
   *Callback and event delivery*), and work that has not run when the mod unloads is dropped.
 - `settingGet`, `settingSet`, `settingGetInt`, `settingSetInt`, `settingGetBool`, `settingSetBool`, `settingSubscribe` and
@@ -417,7 +502,7 @@ subscriptions are also dropped when it unloads (the first step of the unload ord
   `insertTopbarState`, ...) or while any mod callback (`paint`, `mouse`, `key`, `timer`, `onEvent`,
   `onEmbed`, `onVisibility`, ...) is on the stack. Pending model changes coalesce and fire on the UI
   thread immediately after the outermost mod callback unwinds.
-- **Model calls** follow the two-class contract in *Model* below; `cubays-preview` does too.
+- **Model calls** follow the two-class contract in *Model* below.
 - **Synchronous (lifecycle-critical):** `CuEmbedEventFn` (`CU_EMBED_CLOSED_*`, `CU_EMBED_RESIZED`),
   `CuCanvasVisibilityFn`, `CuCanvasClass.resized` / `detached` / `destroyed`, and `CU_EVENT_SHUTDOWN`
   run synchronously so mods release handles and views before Cubase destroys or persists native
@@ -510,7 +595,8 @@ if (CU_HOST_HAS_FN(H, inspectorSectionRegister))
 - **Ids:** section ids and zone tab ids are one namespace (both live under `project:leftzone:<id>`
   in Cubase's zone registry), whichever zone the tab is in: a section cannot take a registered tab's
   id (-5), a tab cannot take a section's (`zoneTabRegisterIn` -7), and `inspectoraudio` (Cubase's
-  section list) is neither. Prefix ids with the mod id.
+  section list) is neither. Start ids with the mod id or name, and never change one once published: Cubase keeps a
+  tab's and a section's place under it.
 - **Track types:** `trackTypes` is a `CuTrackType` mask; the section is hidden for the others
   (Cubase's own item condition). A change applies when Cubase next builds the Inspector (track
   selection). A folder track's Inspector has no section list, so `CU_TRACK_FOLDER` never shows one.
@@ -714,7 +800,6 @@ indicator. Power and bypass continue to use `insertActive`/`setInsertActive` and
 Check `CU_HOST_HAS_FN(H, insertTopbarState)` (or `CU_HOST_HAS_FN(H, insertQcFocusLockedName)` —
 checks `host->structSize` before reading the pointer so older 840-byte cores are never read past
 their end; NULL when top-bar symbols are unmapped or Cubase's listeners cannot be detached again).
-`cubays-preview` also provides scene-backed mocks for offline visual testing.
 
 - **State & change notifications:** Call `H->insertTopbarState(ins, &st)` to read both capabilities
   (`hasAutomation`, `hasAB`, `hasSidechain`, `hasMidiInput`, `multiProgram`, `supportsModulation`,
@@ -872,7 +957,24 @@ H->floatWindowShow(win, 1);
 - Keys: while focus is in a floating window (or a child view in it) Cubase does not handle key
   presses, so neither Cubays key commands nor Cubase shortcuts fire there; they go to the focused
   window only (Cubase routes keys only from its own windows and their children). An editor window
-  (below) forwards the keys its canvas does not consume to the project window.
+  and a taskbar window (below) forward the keys their canvas does not consume to the project window.
+
+#### Taskbar windows (`CU_FLOATWIN_TASKBAR`)
+
+A window for the whole Cubase session, such as a browser: `fd.flags = CU_FLOATWIN_TASKBAR` (from 1.3.0; an older core
+ignores the flag and makes the owned window above).
+
+- It has its own button, title and thumbnail in the taskbar group of Cubase, also while it is minimised. The icon is
+  Cubase's; `WM_SETICON` to `floatWindowHwnd(win)` sets another.
+- It stays above the project window of the active project, as the owned window does. It opens with only the Hub open and
+  stays as it is, canvas and child views included, when projects are opened, closed or switched. `onDestroyed` comes only
+  when Cubase shuts down.
+- While the project window is minimised, or without a project, it has no owner and stays on the screen (Windows hides what
+  a minimised window owns, and the taskbar button with it). So `GetWindow(hwnd, GW_OWNER)` may be `NULL` and changes.
+- Keys the canvas does not consume go to Cubase as described for editor windows, without a project to the Hub. A child
+  view with its own keyboard input (a web view) sends the key messages it does not use to `floatWindowHwnd(win)`; they
+  take the same way.
+- `canvas` and `rectKey` work as for editor windows. Cubase's prompts do not disable the window.
 
 #### Editor windows (`CU_FLOATWIN_EDITOR`) and window canvases
 
@@ -910,11 +1012,10 @@ Guard both new calls with `CU_HOST_HAS_FN(H, floatWindowCanvas)` / `canvasFloatW
 - **Which project a canvas is in.** With several projects open there is one Lower Zone canvas per project.
   `canvasInActiveProject(canvas)` (guard with `CU_HOST_HAS_FN`) returns `1` when the canvas belongs to the
   project window of the active project (for a window canvas: the project window its window belongs to), `0` for
-  another project's, `-1` when that cannot be told. The core takes the project window that was Cubase's active
-  window when the active project last changed (`CU_EVENT_PROJECT_CHANGED`; a project window counts before its
-  zone canvas exists); without one it answers from the windows it finds at each call and keeps nothing. A click
-  on another project window does not change it, Cubase's own activation does. Right after a project is opened,
-  until its window is shown, the answer can still name the previous project. Insert Rack uses it to give the
+  another project's, `-1` when that cannot be told. The core asks Cubase for the window of its active project at
+  each call; while no project is active (for a moment at a switch) it answers from the project windows on the
+  screen. A click on another project window does not change it, Cubase's own activation does. Right after a
+  project is opened, until its window exists, the answer is `-1`. Insert Rack uses it to give the
   cards and embeds to the active project's Lower Zone view, also while that view's tab is not the shown one.
 - **Lifecycle.** The core closes an editor window when its project window closes, when the active
   project changes and when Cubase shuts down, and tells the mod: the canvas visibility callback gets
@@ -933,7 +1034,8 @@ Guard both new calls with `CU_HOST_HAS_FN(H, floatWindowCanvas)` / `canvasFloatW
   A close waits only for a dialog the window owns, both kinds of window (editor and owned) alike: a close the
   core makes for a reason (project window closed, active project changed) while such a dialog is open closes
   the window, with that reason, when the dialog ends (embeds are closed as the guarantee above says; a
-  `WM_CLOSE` meanwhile is ignored). `floatWindowDestroy` (or an `onClose` that returns `0`), and the mod being
+  `WM_CLOSE` meanwhile is ignored). With no dialog or menu of its own open it closes at once, also while Cubase's
+  progress window has it disabled (a project switch). `floatWindowDestroy` (or an `onClose` that returns `0`), and the mod being
   unloaded or faulted, in that state destroy the canvas at once (`detached` / `destroyed` inside the call, its
   embeds closed) and make the window **gone for the mod at once** (the handle is dead, no further callback,
   no `onDestroyed`); only the frame waits for the dialog. At shutdown the window closes at once.
@@ -971,15 +1073,16 @@ Guard both new calls with `CU_HOST_HAS_FN(H, floatWindowCanvas)` / `canvasFloatW
   popups anchored from the canvas (top-bar menus, preset browser, QC strip, Modulations drawer)
   open at the right place.
 - **Project window.** The window belongs to the project window of `ownerCanvas`; with `NULL` it is
-  the project window that hosts a zone canvas, preferring the active one, and when no zone canvas exists
-  (a zone hidden) the Cubase window with the longest menu bar. `floatWindowCreate` returns `NULL` when
-  there is no project window; the core never attaches an editor window to MixConsole or another editor.
+  the project window of Cubase's active project. `floatWindowCreate` returns `NULL` when there is no project
+  window, also while a project that is being opened has none yet; the core never attaches an editor window to MixConsole or another editor.
 
 ## Drawing
 
 A canvas (`CuCanvas`) is the drawing surface of a zone tab, a track Inspector section, a floating window or a popup. Your
 `CuCanvasClass` callbacks receive it, and one class can back several live canvases (one per project window). Everything
 below is in canvas DIPs (device-independent pixels); colours are `0xAARRGGBB`.
+
+To look at a canvas without Cubase, build `cubays-preview` from the [Cubays repository](https://github.com/Cubays/cubays/blob/main/tools/preview/README.md): it draws your mod's canvas from a scene file, as PNG files or in a live window.
 
 ### Canvas state and input
 
@@ -1039,6 +1142,7 @@ cleared to `CU_COL_BACKGROUND` before `paint` runs.
 | `drawText(c, r, utf8, font, col, align)` | one line of UTF-8 text, centred vertically in `r`, never wrapped, clipped to `r` with an ellipsis; `align` is `CU_ALIGN_LEFT`, `CU_ALIGN_CENTER` or `CU_ALIGN_RIGHT`; `font` is a `CuFontRole` |
 | `drawTextRotated(c, r, utf8, font, col)` | the same, left aligned, turned a quarter turn counter-clockwise: it starts at the bottom edge of `r` and reads upward |
 | `drawIcon(c, r, glyph, col, size)` | one glyph of the Steinberg Icons font (`glyph` from `iconGlyph`; 0 draws nothing) at `size` DIPs (`<= 0`: the default icon size), centred in `r` |
+| a picture from a file | not a `CuHost` function: the service [`cubays.exp.image`](#cubaysexpimage-v1-cubaysservice_imageh-experimental) |
 | `measureText(c, utf8, font)` | the width in DIPs the text needs on one line, trailing blanks included (0 when the font is not available): size and align controls with it before `drawText` |
 | `pushClip(c, r)` and `popClip(c)` | limit drawing to the rectangle `r` until the matching `popClip`; clips nest; a `popClip` without a `pushClip` does nothing, and clips still open when `paint` returns are popped for you |
 
@@ -1110,7 +1214,7 @@ Callbacks: `paint`, `resized`, `mouse` (MOVE carries the held buttons; `CU_MOUSE
 means a drag was interrupted), `key` (Windows VK codes + UTF-32 text; return 1 to consume: the
 core does not hand that key on as a Cubase key command. Keys bound to Cubase key commands still go to
 Cubase as in Cubase's own panels, so for typing text turn on *Text input* in *Canvas state and input*: see also *Left Zone focus and keys* in *Zone tabs*),
-`focus`, `timer` (~30 Hz while the tab is shown), `created`,
+`focus`, `timer` (~30 Hz as long as the canvas exists, hidden or not), `created`,
 `detached`, `destroyed`.
 
 - **Canvas tooltips (check `CU_HOST_HAS_FN`):**
@@ -1253,7 +1357,8 @@ if (H->insertOpenSelector) H->insertOpenSelector(t, slot);   // slot = 0-based p
 
 `CuTrack` and `CuInsert` are **opaque handles**: never cast one or treat it as an address. A `CuTrack`
 names one **track** (not its channel): the same handle across Disable / Enable Track, hiding, moving
-into a folder and undo of a delete, until the project closes; it is never reused for another track.
+into a folder and undo of a delete, while its project stays active; it is never reused for another track.
+It ends when another project becomes active or the project closes: a project you switch back to has new handles.
 A `CuInsert` names one plug-in instance for as long as Cubase keeps it: it survives track switches,
 slot moves and a plug-in being unloaded while it stays in its slot, and ends when the insert is
 removed or replaced, its track is disabled or deleted, or the project switches or closes. An insert
@@ -1303,7 +1408,9 @@ for (int i = 0; i < n && i < 256; ++i) {
 ```
 
 - **trackList** returns the tracks the project window lists, in project order (folder children follow
-  their folder). Hidden tracks and children of a collapsed folder are not listed.
+  their folder). Hidden tracks and children of a collapsed folder are not listed: for those, the folders
+  and the numbers see `trackListAll` of `cubays.exp.arrange` (1.3.0). Up to 1.2.x an open
+  automation lane counted as a track of its own.
 - **trackInfo** fills `flags` (`CU_TRACK_ENABLED`: has a channel; `CU_TRACK_HAS_INSERTS`,
   `CU_TRACK_SELECTED`, `CU_TRACK_LISTED`, `CU_TRACK_HAS_COLOR`), `colorArgb` and `type` (one
   `CuTrackType` bit; input / output tracks are `CU_TRACK_OTHER`). It returns 0 for a deleted track and
@@ -1311,7 +1418,9 @@ for (int i = 0; i < n && i < 256; ++i) {
   or in a collapsed folder must watch it.
 - **trackWatch(t, 1)** (counted per mod; `trackWatch(t, 0)` undoes one) keeps the track's snapshot
   and listeners: snapshot reads and live operations work on it as on the active track, also while it
-  is hidden or in a collapsed folder. Only a listed track can be watched; -1 = refused. A watched
+  is hidden or in a collapsed folder. Only a listed track can be watched, and one
+  that `trackListAll` gives and that has a channel with inserts: a hidden MIDI, folder or marker track
+  cannot, and one of these that you watch reads as gone while it is off the list. -1 = refused. A watched
   track that is not listed reports its last known name and colour (Cubase's track is not read while
   it is off the list). Ending a watch (or unloading the mod) ends the top-bar popups, plug-in selector
   and Quick Control learn of that track's inserts, as losing the selected track does; an embed of one of
@@ -1519,6 +1628,7 @@ if (H->modulatorOutputs(lfo, out, 4) > 0) meter = H->paramGet(lfo, out[0]);   //
   insert, `modulator` is NULL when Cubays has no handle for it: such an entry is for reading only. Read the list again
   after `CU_EVENT_MODULATIONS_CHANGED`; it is sent for a connection made, removed or changed by
   anyone (Cubase's window, learn, a mod), to mods that have called one of these functions.
+- For writes by device id on any track, the volume, the pan or a send as a target, and a connection made with its depth in one step, use [`cubays.exp.modulation`](#cubaysexpmodulation-v1-cubaysservice_modulationh-experimental).
 - **modulationConnect** connects as Cubase's learn does, with Cubase's default depth and polarity;
   `checkOnly` asks first. Cubase refuses a connection that exists already (`CU_MOD_EXISTS`), a parameter on
   another track (`CU_MOD_OTHER_TRACK`), one that cannot be modulated (`CU_MOD_NOT_MODULATABLE`) and a
@@ -1584,8 +1694,8 @@ int len = CU_HOST_HAS_FN(H, projectDir) ? H->projectDir(dir, sizeof(dir)) : 0;
 
 Copies the folder containing the active Cubase project (UTF-8, no trailing backslash unless drive
 root like `C:\`) into `buf` and returns the full UTF-8 byte length, or `0` when no saved project
-path is available. Works in both Lower Zone and Right Zone (and in `cubays-preview` via scene
-`"projectDir"`).
+path is available. Works in both Lower Zone and Right Zone. A folder can hold several projects: for the project file
+itself use [`cubays.exp.project`](#cubaysexpproject-v1-cubaysservice_projecth-experimental) (Cubays 1.3.0).
 
 ### Per-project data (check `CU_HOST_HAS_FN`)
 
@@ -1625,23 +1735,31 @@ if (CU_HOST_HAS_FN(H, projectDataDelete))
 - **Writes.** Each `projectDataSet` / `projectDataDelete` writes the file at once and atomically (the
   old file or the new one, never half). While Cubase writes a project file the call returns
   `CU_PD_BUSY`: try again later (`postToUi`). UI thread only (`CU_PD_THREAD` from any other thread).
-- **Which project.** The active project, the one `CU_EVENT_PROJECT_CHANGED` last announced. Re-read
-  your keys on that event. With no project open, or a project that has never been saved (also a new
-  project made from a template), reads and writes return `CU_PD_NO_PROJECT`; nothing is written.
+- **Which project.** The project active in Cubase at the call. At a switch that is already the new one shortly before
+  `CU_EVENT_PROJECT_CHANGED` arrives. Re-read your keys on that event. With no project open, or a project that has never
+  been saved (also a new project made from a template), reads and writes return `CU_PD_NO_PROJECT`; nothing is written.
 - **The same project in another file.** `CU_EVENT_PROJECT_FILE_CHANGED` (only to mods that have called
   `projectDataGet` / `Set` / `Delete`) says the active project is now another file while it stayed
   active: its first save (from then on writes work: keep unsaved state in memory and write it on this
   event), Save As, Save New Version, or a save Cubase redirected to `<name>-01.cpr` (unstable mode
   after a crash). The data now belongs to that file: read your keys again. The project id is made on
-  the first write.
+  the first write. Cubase names the new file a moment before it writes it: until then your calls still use the old
+  file's data (a new project: `CU_PD_NO_PROJECT`), and what you set there is in the new file's copy too.
 - **Identity.** `<project folder>\Cubays\project-id.json` maps each project file name in that folder
-  to its id (one folder can hold several projects, e.g. Save New Version). The data stays with the
-  project when its `.cpr` is renamed in Explorer or its folder is moved. A new project file gets its
+  to its id (one folder can hold several projects, e.g. Save New Version). The data belongs to the file: after a Save As of
+  another open project over it, the first project reads the other one's data. The data stays with the
+  project when its `.cpr` is renamed in Explorer or its folder is moved: the core sees it when the file is
+  opened next. It takes a file without an id for a renamed one when exactly one other file in that list is
+  gone and not open in Cubase. A new project saved beside a deleted one starts without data. **Limit:** if it
+  is closed before any data was written for it, it looks like the deleted one renamed when it is opened next,
+  and gets that one's data. A new project file gets its
   own copy of the data, independent from then on: Save As, Save New Version and Back up Project (copied
   when Cubase writes the file), and a copied project folder (copied when the copy is first opened).
   After a copy, a shared value written in one project does not change the other. Save as Template
   copies nothing: a project template gets no `Cubays` folder, and a project made from a template
-  starts without data.
+  starts without data. Save As, Save New Version and Back up Project of an open project that is not the active one, from its
+  own window, copy that project's data. They copy none when the core cannot tell which data is that project's: it was never
+  active since it was opened, or another project was saved over its file.
 - **Same folder, another path.** The core compares project paths as text. The same folder reached
   through another path (a mapped drive and its UNC path, a redirected Documents folder) counts as a
   copied folder: the project gets a new id with a copy of its data, and the old record stays. Nothing
@@ -1727,8 +1845,8 @@ bool deleteSlot(const CuHost* H, int index)
   name. An empty group adds nothing. A non-empty outermost end without a valid name is still committed,
   under your mod's name, and returns `CU_UNDO_BAD_ARG`. `undoGroupAbort(rollback)` closes the level
   without a row: with `rollback` 1 the core undoes what the group holds (Cubase commands and your
-  steps); if one fails, the group is committed under your mod's name and the call returns
-  `CU_UNDO_FAILED`. With `rollback` 0 you have reverted your own changes already: allowed only when
+  steps); if one fails, or Cubase is still in a change of the MixConsole, the group is committed under
+  your mod's name and the call returns `CU_UNDO_FAILED`. With `rollback` 0 you have reverted your own changes already: allowed only when
   the group holds only your own steps, else it is committed under your mod's name (`CU_UNDO_FAILED`).
   An abort inside another open group (yours or Cubase's) only closes its level and returns
   `CU_UNDO_FAILED`. End and abort always close your level once one is open.
@@ -1759,10 +1877,11 @@ bool deleteSlot(const CuHost* H, int index)
 
 ## Editing
 
-Colour editing has experimental services: [`cubays.exp.color`](#cubaysexpcolor-v1-cubaysservice_colorh) (project
+Tracks, MIDI parts and notes have an experimental service, [`cubays.exp.arrange`](#cubaysexparrange-v1-cubaysservice_arrangeh-experimental)
+(Cubays 1.3.0), audio events have [`cubays.exp.audio`](#cubaysexpaudio-v1-cubaysservice_audioh-experimental), automation curves have [`cubays.exp.automation`](#cubaysexpautomation-v1-cubaysservice_automationh-experimental), and tempo, time signatures, markers, chords and arranger sections have [`cubays.exp.global`](#cubaysexpglobal-v1-cubaysservice_globalh-experimental). Whole bars are put in, taken out and copied by [`cubays.exp.time`](#cubaysexptime-v1-cubaysservice_timeh-experimental). Colour editing has two: [`cubays.exp.color`](#cubaysexpcolor-v1-cubaysservice_colorh) (project
 colour set, track colours, the HSV picker) and [`cubays.exp.color_popup`](#cubaysexpcolor_popup-v1-cubaysservice_color_popuph)
-(Cubase's colour popups). No API yet for editing events and the selection: they are planned as core categories and today
-exist only inside single mods. Until they land, a mod that needs them goes through *Internals* (layer 3).
+(Cubase's colour popups). What the owner has selected, and what he sees, is [`cubays.exp.view`](#cubaysexpview-v1-cubaysservice_viewh-experimental)
+(Cubays 1.3.0). For the rest, go through *Internals* (layer 3).
 
 ## Commands
 
@@ -1822,6 +1941,1101 @@ if (CU_HOST_HAS_FN(H, commandSetHandler)) H->commandSetHandler(H, "togglePitchLo
   Cubase). A disabled mod that cannot unload before the restart (hooks) still runs and still gets its keys. The core
   drops your callbacks before `CubaysModExit`; after a hot reload, set them again in `CubaysModMain`.
 
+## Services (service tables)
+
+New Cubase functions for mods come as core services (Cubays 1.0.0): named function tables, one per category, each with
+its own version and its own header in `cubays/`. One `CuHost` slot serves every category, and a category grows without
+touching `CuHost`. Check `CU_HOST_HAS_FN(H, service)` before using it; on an older core the typed getter returns `NULL`.
+
+```cpp
+#include <cubays/service_color.h>
+
+const CuColorApi* color = cuGetColorApi(H);         // in CubaysModMain; NULL without the service
+if (CU_SVC_HAS_FN(CuColorApi, color, trackColorGet)) {
+    CuColorTrackInfo ci{};
+    ci.structSize = sizeof ci;
+    if (color->trackColorGet(track, &ci) == CU_COLOR_OK) { /* ci.mode, ci.slot, ci.resolvedArgb */ }
+}
+```
+
+Each service belongs to the category it serves (*Editing* for the arrange, view, song, mixdown, history, commands and colour services, *Project* for `cubays.exp.project`,
+*Skin* for `cubays.exp.skin`, *Drawing* for `cubays.exp.image`, `cubays.exp.backdrop`, `cubays.exp.marks` and `cubays.exp.popup`, *Mod setup* for `cubays.exp.settings`) and is layer 2; `cubays.internals`, the checks for a mod's own internals, is described under [Internals](#internals-layer-3).
+
+- `service(self, name, abiVersion)` returns the table of the service `name` for exactly that ABI version, or `NULL`:
+  `self` is not your live table, you are not on the UI thread, Cubays is shutting down (from the start of Cubase's
+  exit, also during `CubaysModExit`), the name or that version is unknown, or the service is not available on this
+  Cubase build (symbols missing, symbol map not trusted, a failed check). A service starts on its first request and is
+  tried once per session: when it is not available, every later request answers `NULL` too (logged once per mod).
+  Use the typed getter of the service's header (`cuGet<Category>Api`) instead of calling `service` yourself.
+- A table lives until Cubase exits and never changes once returned: keep the pointer, also across your own
+  `CubaysModExit`. Every table starts with the same 16 bytes (`abiVersion`, `structSize`, `flags`, `reserved`), then
+  only function pointers. Guard every call with `CU_SVC_HAS_FN(Type, table, function)`: a function a newer header has
+  but the running core lacks lies past `structSize`, one not available on this Cubase build is `NULL`.
+- Versions: within one `abiVersion` functions are only ever appended (never reordered, removed or retyped). A breaking
+  change is a new `abiVersion`, served beside the old one, so a built mod keeps working.
+- Struct sizes: a struct you pass to a service or get back from one starts with `structSize`: set it to `sizeof` of the
+  struct you were built with. The core reads or writes only the part inside both that size and its own struct, so a
+  struct can grow at its end in a later 1.x release without breaking a built mod (a field your struct lacks reads as
+  zero). In a struct the core fills, a field the running core does not know keeps what you put there (start from
+  `{0}`), and `structSize` is not changed. A size below the first version's, and 0, is refused (`readState` skips such a
+  `metaOut` and still reads the state). A struct the core passes to a callback carries its
+  `structSize` too: check it before you read a field added after 1.2.0 (there is none yet). Plain values of fixed layout
+  (`CuPluginListEntry`, `CuMixerValueKey`) have none. The service headers pin the size and every field offset of each
+  struct with `CU_SERVICE_LAYOUT_CHECK`.
+- Names: `cubays.<category>` (stable) and `cubays.exp.<category>` (experimental, may change before it graduates) are
+  the core's; a fork of the core that adds its own uses `<vendor>.<category>`. Names are `[a-z0-9._-]`, at most 64.
+- Experimental services: within one `abiVersion` functions are still only appended, and a breaking change is a new
+  `abiVersion`; unlike stable `cubays.*`, the core may stop serving an old `abiVersion` of `cubays.exp.*`, so an old
+  mod gets `NULL` and stays inactive instead of crashing.
+- Threads: request on the UI thread. A service's functions are UI thread only unless its header marks them "any thread".
+- A mod that uses services but installs no hooks itself still hot-reloads: whatever it registered with a service is
+  dropped by the core before its DLL is unloaded.
+
+### `cubays.exp.plugins` v1 (`cubays/service_plugins.h`, experimental)
+
+New in Cubays 1.2.0 (`NULL` on a 1.0.0 core). UI-thread-only (except `inSynthSetFx`, any thread). Requires a trusted symbol map and all plug-in symbols/vtables/hooks; returns `NULL` on any miss. Use `cuGetPluginsApi(H)`.
+
+| Function | Answers |
+|---|---|
+| `exists(id)` | 1 if `id` resolves to a live Cubase device node |
+| `describe(id, out)` | fills `kind` (track instrument, F11 rack instrument regardless of output state, insert, or none), `editorOpen` (`"ActionFlags"` bit 2), `rackOutputActive`, and `classId` |
+| `list(filterFlags, out, cap)` | count-or-fill enumeration matching `CU_PLIST_TRACK_INSTRUMENTS`, `CU_PLIST_RACK_INSTRUMENTS` (bound), `CU_PLIST_UNBOUND_RACK` (unbound, standalone or OR'd), and `CU_PLIST_OPEN_INSERTS` |
+| `editorOpen(id)` | 1 if `"ActionFlags"` bit 2 is set (windowized plug-in window; distinct from `insertEditorShown`) |
+| `deviceIdOfInsert(ins)` | maps a live `CuInsert` handle to its `CuDeviceId` |
+| `paramTagBase()` | Cubase's VST3 parameter tag base (`0x1069` on 16.0.5 and 16.0.10.208) |
+| `inSynthSetFx()` | 1 iff the calling thread is inside `ASynthSlot::setFx` (any thread) |
+| `readState(id, maxBytes, onState, user, metaOut)` | reads component + controller state + preset name synchronously into `onState` |
+| `writeState(id, state, onRestoredParam, paramUser, msOut)` | restores component + controller state + preset name, resyncs Cubase, and reports restored params |
+| `pickAutomatableParam(id, fromEnd, out)` | finds the first or last automatable, non-readonly VST3 parameter (`tag`, `normalized`, `titleUtf8`: 512 bytes, holds any VST3 parameter title) |
+| `subscribeEvents(self, cbs, user)` / `unsubscribeEvents(self, token)` | UI-thread `onRestartComponent`, `onLoadPresetBegin`, `onLoadPresetEnd` notifications |
+
+Since Cubays 1.3.0 (guard each with `CU_SVC_HAS_FN`): the instrument of a track, and the name and parameters of a plug-in by its `CuDeviceId`.
+
+| Function | Answers |
+|---|---|
+| `instrumentOfTrack(track)` | the instrument an instrument, sampler or drum track holds, or the F11 rack instrument whose output the track shows; 0 = none (a MIDI track routed to a rack instrument too: its routing is not read). A replaced instrument has another id |
+| `trackOfDevice(id)` | the track a plug-in sits on, `NULL` = none or no handle yet |
+| `deviceName(id, buf, cap)` | the plug-in's name; the class id is in `describe` |
+| `paramCount(id)`, `paramInfo(id, index, out)` | the VST3 parameters: ParamID, step count, flags, unit id, default, title, short title, unit |
+| `paramGeneration(id)` | a number that changes when the list or a kept ParamID may be out of date (new titles or ParamIDs, a reload, another plug-in instance behind the same id after an undone delete), not when a value changes |
+| `paramGet(id, paramId, out)` | the value, asked from the plug-in |
+| `paramHostValue(id, paramId, out)` | the value as Cubase holds it (single precision) |
+| `statePrint(id, maxBytes, out)` | one number for the whole state, also after a choice in the plug-in's own window, and the preset's name: `CU_PPRESET_PLUGIN` from the state itself (Vital, Serum 2), `CU_PPRESET_CUBASE` what Cubase loaded last (may be stale). It costs what saving the plug-in costs: one per UI tick, not while Cubase plays, and one whose `readMs` is 10 or more only after a sign of a change or every 30 s; over `maxBytes` it answers `CU_PSTATE_TOO_BIG` and the sizes. `CU_PPRINT_UNSTABLE` in `flags`: two reads in the same call differ (REVerence), a difference says nothing about this plug-in; the flag itself is not yet tried in a running Cubase |
+| `paramToText(id, paramId, value, buf, cap)` | the plug-in's text for a value; whether it holds the unit is up to the plug-in |
+| `paramFromText(id, paramId, text, out)` | the plug-in's own conversion of a text. An OK proves little: plug-ins accept words and wrong units, and many refuse switches and lists. Turn the value back into text and look at it |
+| `paramModulated(id, paramId, rootOut)` | 1 = driven by a modulator (`rootOut`: the value the user set; `paramGet` gives the modulated one), 0 = not |
+| `automationState(id, out)` | the Read and Write switches, and whether automation is being written right now |
+| `paramBeginEdit(self, id, paramId)`, `paramPerformEdit(self, id, paramId, value)`, `paramEndEdit(self, id, paramId)` | changes a parameter of a track or rack instrument, a strip module, the EQ or the Pre section in one gesture, as the plug-in's own window does. Inserts are refused: use the `CuHost` calls of the same names |
+| `paramByName(id, name, out)` | the ParamID behind one of Cubase's own names of the EQ (`"band1:gain"` ..) and the Pre section (`"lowCutFreq"` ..) |
+| `paramToPlain(id, paramId, value, out)`, `paramFromPlain(id, paramId, plain, out)` | the plug-in's own conversion between 0..1 and its unit: Hz, dB, the step of a list |
+
+- Results below 0 are a `CuPluginParamStatus`. `CU_PPARAM_GONE`: the id names no live plug-in any more, which is what a stale id always answers. `CU_PPARAM_UNKNOWN`: cannot tell; never read it as "off".
+- **Check that an edit held.** With Read on and an automation curve on the parameter, Cubase is back on the curve as soon as the edit ends, while the plug-in keeps the new value until playback discards it. `paramGet` looks right then; after `paramEndEdit` compare it with `paramHostValue` (tolerance about 1e-4).
+- Cubase by itself keeps no MixConsole History entry for a parameter of an instrument.
+- **EQ, Pre section, channel strip.** They are plug-ins to these functions: `cubays.exp.chain` `slot` gives their `CuDeviceId`, `describe` the kinds `CU_PDEV_CHANNEL_EQ`, `CU_PDEV_CHANNEL_PRE` and `CU_PDEV_CHANNEL_STRIP`. An edit changes this channel only, also with linked channels, and becomes a MixConsole History entry, except whether the low-cut and the high-cut are on and what Cubase does not automate (the invert switches of the EQ): keep the old value of those. When the first band of an EQ goes on, its sound can follow about half a second later; `render` of `cubays.exp.song` waits for it.
+
+```cpp
+const CuPluginsApi* pl = cuGetPluginsApi(H);
+if (pl && CU_SVC_HAS_FN(CuPluginsApi, pl, paramHostValue)) {
+    CuDeviceId inst = pl->instrumentOfTrack(track);
+    if (inst && pl->paramBeginEdit(H, inst, paramId) == CU_PPARAM_OK) {
+        pl->paramPerformEdit(H, inst, paramId, 0.5);
+        pl->paramEndEdit(H, inst, paramId);
+    }
+}
+```
+
+```cpp
+// 3 dB less at 250 Hz: band 2 of the EQ. ch: a channel of cubays.exp.mixer, cc: cuGetChainApi(H).
+CuChainSlot eq{ sizeof eq };
+if (pl && CU_SVC_HAS_FN(CuPluginsApi, pl, paramFromPlain) && cc->slot(ch, CU_CHAIN_STRIP_EQ, &eq) == CU_CHAIN_OK) {
+    auto set = [&](const char* name, double plain) {
+        uint32_t p = 0;
+        double v = 0;
+        if (pl->paramByName(eq.device, name, &p) == CU_PPARAM_OK && pl->paramFromPlain(eq.device, p, plain, &v) == CU_PPARAM_OK &&
+            pl->paramBeginEdit(H, eq.device, p) == CU_PPARAM_OK) {
+            pl->paramPerformEdit(H, eq.device, p, v);
+            pl->paramEndEdit(H, eq.device, p);
+        }
+    };
+    set("band2:freq", 250);
+    set("band2:gain", -3);
+    set("band2:on", 1);
+}
+```
+
+### `cubays.exp.arrange` v1 (`cubays/service_arrange.h`, experimental)
+
+New in Cubays 1.3.0 (`minCubays` `1.3.0-pre.1`). Reads and edits the arrangement of the active project: musical positions, tracks, MIDI parts, notes, controllers. UI-thread-only. Requires a trusted symbol map and every Cubase function it uses, checked one by one; returns `NULL` on any miss. Use `cuGetArrangeApi(H)`; the header has a complete example.
+
+| Function | Answers |
+|---|---|
+| `projectInfo(out)` | the project's id (never given twice), number of its first bar, length; playing, recording, fixed tempo |
+| `posAtPpq(ppq, out)`, `posAtBar(bar, beat, out)`, `posAtSeconds(seconds, out)` | one position as bar and beat, quarter notes and seconds, with the time signature, the tempo and the bar's length there; correct across tempo and signature changes |
+| `trackListAll(out, cap)` | every track of the project in its order, hidden ones and those in a closed folder too: name, type, colour, the folder it lies in, the number Cubase shows in front of it, whether a folder is closed or an instrument stack, which tracks a stack plays, and which are in the upper part of a divided Track List |
+| `readTogether(fn, ctx)` | calls `fn` at once; inside it the core reads the list of all tracks once instead of at every call, so reading many tracks takes a fraction of the time. A call that changes something, or a message that reaches a window of the thread, ends this by itself |
+| `partList(track, out, cap)`, `partInfo(part, out)` | the MIDI parts of a track, or an instrument stack's own ones, by their start; name, start, end, number of notes, locked, muted, selected |
+| `noteList(part, out, cap)` | the notes by their start: pitch, velocity, channel, start, length, muted, selected |
+| `controllerList(part, range, out, cap)` | CC, pitch bend, aftertouch, poly pressure and program changes of a part by their position: kind, number, channel, value (pitch bend with its 14 bits), muted, selected. `range` picks a kind, a number, a channel and a stretch of time, `NULL` = all |
+| `selectedParts(out, cap)` | the MIDI parts selected in the project window, of all tracks |
+| `canEdit(self, projectId)`, `begin(self, projectId)` | whether an edit can start now, and starts it. `projectId` 0 = the active project |
+| `trackCreate(self, spec, out)`, `trackRename(self, track, name)`, `trackDelete(self, track)` | MIDI, instrument (without a plug-in), audio, group and FX tracks (mono, stereo, 5.1; an FX track without an effect), VCA and folder tracks, above or below another track or in a folder; without a place at the end, a group, FX or VCA track in the folder Cubase keeps for its kind |
+| `trackMove(self, track, before)`, `trackPlace(self, track, place)`, `trackColor(self, track, slot)` | the track directly above another one of the same folder, or at the end; the track above or below any other one, into a folder or out of it, a folder with all that is in it, the output as with a drag; a colour of the project's palette, -1 for the default one |
+| `versionList(track, out, cap)` | the Track Versions of a track: name, and which one is active. An instrument stack answers for itself, not for the MIDI track with its parts, so the versions of its parts cannot be reached. All other calls see the parts of the active one only |
+| `versionCreate(self, track, copy, indexOut)`, `versionSwitch(self, track, index)`, `versionRename(self, track, index, name)`, `versionDelete(self, track, index)` | a new version, as a copy of the active one or empty, active from then on; another one active; another name for any of them, once there are two; removes one that is not active |
+| `partCreate(self, track, spec, out)`, `partDelete(self, part)` | a MIDI part |
+| `partKeep(self, part, out)`, `partRestore(self, kept, track, out)`, `partLetGo(self, kept)` | keeps a copy of a part you are about to delete, outside the project, and writes it again later, when `rowUndo` cannot do it any more; ends with the project switch |
+| `partChange(self, part, change)` | another start (its content moves along), end, name, mute, in one call |
+| `partCopy(self, part, track, startPpq, out)` | a copy with content of its own: notes, controllers, name and all other settings of the part; also onto another track with MIDI parts |
+| `partCopyShared(self, part, track, startPpq, out)` | the same as a shared copy: a change of the notes or controllers in one shows in all, also on another track; name, mute, colour and part parameters stay each its own |
+| `partCut(self, part, ppq, before, after)`, `partsGlue(self, parts, count, out)` | cuts a part in two, notes across the cut as the preference "Split MIDI Events" says; makes one part out of several of one track |
+| `partRepeat(self, part, times, every, shared, idsOut)` | copies behind each other on the same track, as shared copies or with content of their own |
+| `notesAdd(self, part, notes, count, idsOut)`, `notesChange(self, part, notes, count, fields)`, `notesDelete(self, part, ids, count)` | up to 20000 notes in one call |
+| `controllersAdd(self, part, events, count, idsOut)`, `controllersReplace(self, part, range, events, count, idsOut)`, `controllersDelete(self, part, ids, count)` | up to 20000 controllers in one call. `controllersReplace` takes away what the part has in the range, then writes; with no events it only takes away |
+| `commit(self, title, rowOut)`, `abort(self)`, `lastError(self, out)` | ends the edit as one Edit History row, or takes all of it back; the first refusal with its call, its item and a text |
+| `rowState(self, row)`, `rowUndo(self, row)` | whether your row is the newest one, and undoes it if it is |
+| `rowList(self, out, cap)` | the Edit History of the project, the newest row first: title, time, done or undone, and which rows are yours (also those of `undoPush` and of `cubays.exp.song`) |
+| `rowsUndo(self, row)` | back to before a row of yours in one go, whatever it and those above it hold, as a click in the Edit History window. Only while all of them are yours; else nothing is undone |
+| `rowsUndoAll(self, row, undoneOut)` | the same through rows of others: `row` is yours, all above it goes along, also what the user did. Ask the user first. When a dialog opens on the way it stops between two rows with `CU_ARR_BUSY`, and `undoneOut` says how many were undone |
+| `partPrint(part, out)`, `trackPrint(track, out)` | one number for all Cubase would save of the part, or of everything that lies on the track in its active version, audio events too: the same number later means that nobody changed it |
+| `partContent(part, out)` | `otherContent`: whether the part holds anything `partInfo` and `noteList` do not show; `hiddenContent`: the same, but what `controllerList` shows does not count; `controllerCount`, `expressionNotes` (notes with Note Expression; articulations do not count); `sharedPlaces`: how many parts share its content |
+| `trackContent(track, out)` | `otherContent`: whether there is anything on the track besides MIDI parts, volume, pan, mute and solo that was not there right after `trackCreate`, or `importAudio` of `cubays.exp.song`. Only for tracks made with one of them under the present `projectId` (-1 for any other, also for yours once the project was opened again or another one was active), and not in the first second |
+
+- **All or nothing.** The first refused call takes the whole edit back, the calls after it answer `CU_ARR_ROLLED_BACK`, and `commit` answers the first refusal. So write the calls one after the other and look at `commit` only. A refused edit leaves no row and no Redo entry, and what the user could redo before is still there. The one exception: when another project becomes active during the edit, what it did until then stays in the old project; `CuArrError.nothingLeft` is 0 then.
+- **One mod call.** Begin and commit in the same task or callback. An edit left open is committed under your mod's name when the call returns, and logged as an error.
+- **When it is refused.** `CU_ARR_BUSY` while a dialog, a menu, a drop-down list or another popup is open, the mouse holds something (a drag in a popup of `cubays.exp.popup` does not count), or an Edit History group is open; `CU_ARR_RECORDING` while Cubase records audio or MIDI. It works while Cubase plays. Start edits with `postToUi`, not from inside a mouse event.
+- **The user edits too.** Give `begin` the `projectId` you planned the edit with, and read what you want to change again before you change it: ids stay valid across undo and redo, what they name may have been changed.
+- **Tracks the user does not see.** Hidden, or in a closed folder: every call takes them like the others, and nothing comes into sight by it.
+- **An instrument stack** (Cubase 16) is a folder with MIDI parts of its own, which it plays with the first eight instrument tracks directly in it. In every call for parts its handle stands for the MIDI track Cubase keeps for them; the tracks in it have their own parts besides. A track in it without an instrument is not played by the stack; load one with [`cubays.exp.chain`](#cubaysexpchain-v1-cubaysservice_chainh-experimental).
+- **What Cubase does not delete, this does not delete.** `trackDelete` answers `CU_ARR_WRONG_KIND` for an instrument stack, the group channel of a folder track and for fixed tracks. Drum and other tracks are refused too, and a folder that has tracks in it: move them out first, or delete them.
+- **Look before you take something back.** The user may have drawn controllers into a part you made, or added automation, a send or an EQ to your track, and shared copies of your part empty with it. Ask `partContent` and `trackContent` for each object right before you delete it, and also before `rowUndo` of a row that made it: sends, EQ and other mixer settings leave no row, so yours is still the newest one. Answers of -1 mean "could not be told": take them as a yes. They err towards yes: a part the user dragged, or an input chosen again as it was, counts too. `whatUtf8` names the first thing found, for a log.
+- **Controllers.** A value holds until the next event of the same kind, number and channel, so the one before a range reaches into it, and the last one you write reaches on after it: end with the value that should go on. An event can also move to the next one: `CU_ARR_CTL_RAMP` in a straight line, `CU_ARR_CTL_CURVED` along a curve, so a swell is two events; without these flags it is a step, also in a lane Cubase shows as ramps. A ramp ends at the next event whichever that is: one that starts before your range ends at the first event you write, so put one at each border when the way outside has to stay. Write steps for switches, bank numbers and (N)RPN. A pitch bend goes from -8192 to 8191, 0 is the middle. Cubase keeps values finer than MIDI: `CU_ARR_CTL_EXACT` marks those, and an event you read can be written back as it was. In a `CuArrControllerRange`, 0 is a real number and a real channel: set `number` and `channel` to -1 for "every one".
+- **`otherContent` or `hiddenContent`.** `otherContent` still says 1 for a part with controllers, for mods that do not read them. If yours does, compare what `controllerList` gives with what you wrote and ask `hiddenContent` for the rest. Check `CU_SVC_HAS_FN(CuArrangeApi, api, controllerList)` first: an older core does not fill it.
+- **A change of the mixer just before.** Cubase writes a change of a strip, an insert or an instrument into the MixConsole History a moment later, and crashes when the track is gone by then. `trackDelete`, `rowUndo`, `rowsUndo` and `rowsUndoAll` let it do that first; if it cannot yet, they answer `CU_ARR_BUSY`: try again in a later UI turn.
+- **A name being typed.** `trackDelete`, `rowUndo`, `rowsUndo` and `rowsUndoAll` answer `CU_ARR_BUSY` while a text field of Cubase is open: a track name is written when the field closes, in a row of its own, also when the track is gone by then. Try again later.
+- **Deleting is not asked about.** Cubase asks the user before it deletes a track with data, `trackDelete` does not: ask yourself. Sends and outputs that went to a deleted FX or group track are empty then, an Undo gives them back. Delete a group before the tracks routed to it, or the Undo leaves them on the default output.
+- Known limit: Edit History groups you open yourself inside an edit (`undoGroupBegin`) are closed by `commit` and `abort` up to 16 deep, deeper ones when the mod call returns.
+- Automation curves are written into the same edit by [`cubays.exp.automation`](#cubaysexpautomation-v1-cubaysservice_automationh-experimental), tempo, time signatures, markers, chords and arranger sections by [`cubays.exp.global`](#cubaysexpglobal-v1-cubaysservice_globalh-experimental).
+- Audio events are edited in the same edit by [`cubays.exp.audio`](#cubaysexpaudio-v1-cubaysservice_audioh-experimental), the sound of a Sampler Track by [`cubays.exp.sampler`](#cubaysexpsampler-v1-cubaysservice_samplerh-experimental).
+- **Bars and seconds.** A MIDI part does not go between a track in bars and one in seconds (linear time base): `partCopy`, `partCopyShared` and `partRestore` answer `CU_ARR_WRONG_KIND`. Make a new one there with `partCreate` and `notesAdd`.
+- **One line on several tracks.** `partCopyShared` onto each of them, and a transpose per track with [`cubays.exp.modifiers`](#cubaysexpmodifiers-v1-cubaysservice_modifiersh-experimental). Cubase's Edit > Functions > Convert to Real Copy makes one of them independent again; from a mod, `partCopy` to the same place and `partDelete` of the old one. With a shared part on another track Cubase refuses to switch a track between bars and seconds.
+- Whole bars, with all tracks and what holds for the song, are put in, taken out and copied in the same edit by [`cubays.exp.time`](#cubaysexptime-v1-cubaysservice_timeh-experimental).
+- Note Expression, expression maps and articulations are read and written by [`cubays.exp.expression`](#cubaysexpexpression-v1-cubaysservice_expressionh-experimental).
+- `partList` leaves pattern events out; [`cubays.exp.pattern`](#cubaysexppattern-v1-cubaysservice_patternh-experimental) reads them.
+- Not in it yet: SysEx.
+
+### `cubays.exp.audio` v1 (`cubays/service_audio.h`, experimental)
+
+New in Cubays 1.3.0. Reads and edits the audio events of the active project. UI-thread-only. Requires a trusted symbol map, `cubays.exp.arrange` and every Cubase function, field and vtable it uses; returns `NULL` on any miss. Use `cuGetAudioApi(H)`; the header has a complete example that moves everything of a track from a bar on. An event is a window on a clip: nothing here changes a file, and only `clipChange` changes a clip.
+
+| Function | Answers |
+|---|---|
+| `eventList(track, part, out, cap)` | the audio events and audio parts of a track, or the events in a part: place in quarter notes and seconds, how far the edges can be drawn out, volume, fades, crossfades, pitch, stretch, name, muted, selected, locked |
+| `eventInfo(event, out)` | one of them |
+| `selectedList(out, cap)` | what is selected in the project window, on every track |
+| `clipInfo(event, out)` | the clip it shows: file, length, sample rate, the tempo, time signature and length in bars Cubase has for it, Musical Mode, how many events show it |
+| `clipEvents(event, out, cap)` | the events that show the same clip, on every track and in audio parts |
+| `automationFollows()` | whether "Automation follows Events" is on in Cubase |
+| `eventCut(self, event, ppq, before, after)` | cuts it in two |
+| `eventsMove(self, events, count, byPpq)` | moves them on their tracks, all by the same distance; at a place with another tempo an event keeps its seconds, a clip in Musical Mode and an audio part on a track with musical time base their bars |
+| `eventCopy(self, event, track, startPpq, out)`, `eventToTrack(..)` | a copy with all its settings; to another track |
+| `eventsDelete(self, events, count)` | |
+| `eventChange(self, event, change)` | trims it, sets volume, fades, pitch, mute and name. Volume and pitch also by a difference (`CU_AUDIO_PITCH_BY`: -1 = a semitone lower, a fine tune stays), fades in seconds or quarter notes |
+| `eventsCrossfade(self, first, second, on)` | over the overlap of the two |
+| `eventStretch(self, event, how, value)` | longer or shorter with the same pitch: by a factor, to one, or to a length in quarter notes |
+| `eventKeep(self, event, out)`, `eventRestore(self, kept, track, out)`, `eventLetGo(self, kept)` | keeps a copy of an event or an audio part you are about to delete or cut, outside the project, and writes it again later, when `rowUndo` cannot do it any more; ends with the project switch |
+| `eventsGlue(self, events, count, out)` | two halves of a cut become one event again, all else one audio part |
+| `eventRepeat(self, event, times, every, shared, idsOut)` | copies behind each other on the same track; `shared` counts for an audio part |
+| `clipChange(self, event, change)` | the clip itself, as Sample Editor > Definition: Musical Mode on or off (Cubase 16 calls it Follow Tempo), tempo, time signature, length in bars |
+| `volumeCurve(event, out, cap)`, `volumeCurveSet(self, event, points, count)` | the volume curve drawn in the event: points with a position in the project, a volume and how it goes on to the next one (straight, a step, curved); written as a whole, 0 points take it away |
+| `fadeShape(event, which, kind, out, cap)`, `fadeShapeSet(self, event, which, kind, points, count)` | the shape of a fade in or out as points from 0 to 1 and the way through them: lines, a spline, a damped spline. Its length is `eventChange`'s |
+| `processList(event, out, cap)`, `processShape(event, index, kind, out, cap)`, `processAlgorithm(index, name, cap)` | what Direct Offline Processing has done to the event: each process with its settings, the points of a fade or an envelope, the algorithms of Time Stretch and Pitch Shift by name |
+| `processRun(self, events, eventCount, processes, processCount, title)`, `processDrop(self, which, count, title)`, `processState(self, rowOut)` | uses Cubase's own processes on events, takes some out of their lists; neither is part of an edit |
+
+- **Part of an edit.** Everything `cubays.exp.arrange` says about an edit holds here: `begin`, then calls of all these services in any order, then `commit` for one Edit History row; one refusal takes all of it back. Refused besides that: `CU_AUDIO_IN_PART`, `CU_AUDIO_MUSICAL_MODE`, `CU_AUDIO_NO_OVERLAP`, `CU_AUDIO_IN_CROSSFADE`, `CU_AUDIO_NO_TEMPO`, `CU_AUDIO_SLICED`.
+- **`clipChange` counts for every event of the clip**, wherever it is; `clipEvents` lists them. Switched on, an event becomes as many bars long as its sound has at the tempo of the clip and loses its own stretch; switched off, it plays the same piece as fast as the file. Starts and fades stay.
+- **Direct Offline Processing runs beside you.** Cubase computes on a thread of its own and makes the Edit History row itself when it has ended: call `processState` until it answers something else than `CU_AUDIO_WORKING`, and make no edit before. An event whose clip others show too gets a clip of its own first; compare `CuAudioClip.uses` before to tell the user.
+- **Lengths are times.** An event is as many seconds long wherever it lies; `endPpq` follows from the tempo there.
+- **To a tempo:** `eventStretch(H, event, CU_AUDIO_STRETCH_TO, clip.bpm / bpm)`. Look at `clip.bpm` first: for many files it is 0 or a guess.
+- **Automation stays** where it is when events move. `automationFollows` tells what the user has chosen in Cubase; move the points with `cubays.exp.automation`.
+- Not in it yet: changing the events inside of audio parts, event colours, warping.
+
+### `cubays.exp.sampler` v1 (`cubays/service_sampler.h`, experimental)
+
+New in Cubays 1.3.0. Reads and sets the sound of a Sampler Track and the simple part of its Sampler Control. UI-thread-only. Requires a trusted symbol map and `cubays.exp.arrange`; returns `NULL` on any miss. Use `cuGetSamplerApi(H)`; the header has a complete example that makes a track, loads a sound and sets it up in one edit. `trackCreate` and `trackDelete` of `cubays.exp.arrange` make and delete the track (`CU_TRACK_SAMPLER`).
+
+| Function | What it does |
+|---|---|
+| `soundInfo(track, out)` | the file, whether it is missing, its frames, sample rate, seconds and channels |
+| `controlInfo(track, control, out)` | one control: value, unit, limits, and the text Cubase shows |
+| `controlChoice(track, control, value, buf, cap)` | the name of one entry of a list (loop mode, filter type ..) |
+| `envelopeInfo(track, out)` | the volume envelope as attack, decay, sustain and release in seconds |
+| `soundLoad(self, track, file)` | another sound; everything on it starts anew |
+| `controlsSet(self, track, sets, count)` | up to `CU_SAMPLER_SETS_MAX` controls at once |
+| `envelopeSet(self, track, envelope)` | the volume envelope |
+| `stateGet(track, buf, cap)`, `stateSet(self, track, data, size)` | everything that is heard of it as bytes, and back again |
+| `settleMs(track)` | how long to wait between a setter here and a parameter of the plug-in |
+
+- **The four setters** belong between `begin` and `commit` of `cubays.exp.arrange` and answer `CuArrStatus` values. `CU_SAMPLER_FILE_REFUSED`: the file is not there, or not WAV or AIFF; the sound that was there stays. `CU_SAMPLER_NOT_TAKEN`: Cubase has paused its audio, as it does for a moment after a track was made or deleted, and now and then it seems to go on only when the UI thread is free. The old sound is back; end the edit and call again half a second later. `CU_SAMPLER_NOT_HERE`: the Sampler Track of this Cubase has not got the control.
+- **Undo.** Cubase itself has no Edit History for the Sampler Control. These edits have: Undo of `soundLoad` brings back the old sound with all that was set on it, Undo of the other two only what they changed. A knob the user turned in between is not in the Edit History, so Undo of an older `soundLoad` takes it back too.
+- **Order.** `soundLoad` first, then the controls: a new sound puts all of them back.
+- **A state** from `stateGet` is opaque and good until Cubase ends. It names the sound by the path of its file and does not hold it. `stateSet` takes it on any Sampler Track; what is not one, or is from another version of the plug-in, is `CU_SAMPLER_OTHER_STATE` and changes nothing.
+- **Files stay where they are.** Nothing is copied into the project folder and Cubase asks nothing; the Pool lists the file under its plug-ins.
+- **Start, end and loop** are percent of the file, as in Cubase: `seconds = percent / 100 * CuSamplerSound.seconds`.
+- **The filter is off** on a new sound: set `CU_SAMPLER_FILTER_ON` together with the cutoff.
+- **The envelope.** Cubase keeps it as points; `CU_SAMPLER_ENVELOPE_DRAWN` says that it has a shape of its own, which `envelopeSet` replaces.
+- **While it plays.** Each of the four setters cuts off the notes of this track that sound at this moment, and writes no automation. For a knob that is to move while the song plays, use the parameters of `cubays.exp.plugins`.
+- **`cubays.exp.plugins` for the rest.** The Sampler Track's plug-in has over 200 parameters; `instrumentOfTrack` gives its id. Between a parameter written there and a setter of this service on the same track, either way round, let `settleMs(track)` pass: the later one can take the earlier one back.
+- Not in it: slices, AudioWarp, modulation, the envelopes of filter and pitch.
+
+### `cubays.exp.expression` v1 (`cubays/service_expression.h`, experimental)
+
+New in Cubays 1.3.0. How a note is played: Note Expression, expression maps and articulations of the active project. UI-thread-only. Requires a trusted symbol map, `cubays.exp.arrange` and every Cubase function, field and vtable it uses; returns `NULL` on any miss. Use `cuGetExpressionApi(H)`; the header has a complete example.
+
+| Function | Answers |
+|---|---|
+| `expressionList(track, out, cap)` | what the instrument of the track offers: number, name, unit, default, steps, bipolar, one-shot |
+| `noteInfo(part, note, out)` | how many curves the note has, its length and its release part |
+| `curveList(part, note, out, cap)`, `curveGet(part, note, key, out, cap)` | which expressions have a curve; the points of one |
+| `curveSet(self, part, note, key, points, count)` | writes the curve of one expression, in place of the one there is; no points: takes it away |
+| `curvesDelete(self, part, note)`, `releaseSet(self, part, note, releasePpq)` | takes every curve away; sets the length of the release part |
+| `mapList(out, cap)`, `mapOfTrack(track, out)` | the expression maps of the project; the one a track uses |
+| `articulationList(map, out, cap)`, `slotList(map, out, cap)` | what a map offers; what it sends for it: key switches, channel, transpose, velocity |
+| `mapLoad(self, path, out)`, `mapSet(self, track, map)` | reads a `.expressionmap` file into the project; gives a track a map or takes it off |
+| `noteArticulations(part, note, out, cap)`, `articulationSet(self, part, notes, count, number)`, `articulationClear(..)` | the articulations of single notes |
+| `directionList(part, out, cap)`, `directionSet(self, part, number, fromPpq, toPpq)`, `directionClear(..)` | the articulations that hold from a position on |
+
+- **Part of an edit.** Everything `cubays.exp.arrange` says about an edit holds here: `begin`, then calls of all these services in any order, then `commit` for one Edit History row; one refusal takes all of it back. Refused besides that: `CU_EXPR_NO_MAP`, `CU_EXPR_OTHER_SORT`, `CU_EXPR_NOT_A_MAP`.
+- **A curve belongs to its note.** Positions count from the start of the note in quarter notes, so moving or copying the note takes the curve along. It can reach on into the release part.
+- **Cubase holds each value until the next point.** Mark a point with `CU_EXPR_POINT_RAMP` for a line to the next one: it is written as many points, 10 ms apart, and read back as these.
+- **Attribute or direction.** `isDirection` of an articulation says which one it is. An attribute is set on notes (`articulationSet`) and is only for them. A direction holds for every note from its position on, so `directionSet` takes a range and sees to it that what held at its end before goes on there.
+- **One of each group at a time.** Setting one replaces the one of its group; those of other groups stay.
+- **Which one is it.** An articulation is named by its number in the map of the track. Read the list again when the user may have changed the map.
+- Not in it yet: making and changing maps.
+
+### `cubays.exp.pattern` v1 (`cubays/service_pattern.h`, experimental)
+
+New in Cubays 1.3.0. The pattern events of a track and what is in the patterns they play (Pattern Editor). It only reads. UI-thread-only. Requires a trusted symbol map, `cubays.exp.arrange` and every Cubase function and field it uses; returns `NULL` on any miss. Use `cuGetPatternApi(H)`.
+
+| Function | Answers |
+|---|---|
+| `eventList(track, out, cap)` | the pattern events in the order of their start: id, start, length, which pattern each plays, muted, selected |
+| `trackInfo(track, out)` | drum or melodic, how many patterns the track has, the one the Pattern Editor shows |
+| `patternInfo(track, pattern, out)` | name, steps, length of a step, swing, direction, how many lanes and curves |
+| `laneList(track, pattern, out, cap)` | per lane: pitch, name of the sound, steps, length of a step, swing, offset, direction, muted, solo, silent, how many steps start a note |
+| `stepList(track, pattern, lane, out, cap)` | the steps that start a note: number, length when tied, velocity and its variance, probability, repeats, gate, offset |
+| `curveList(track, pattern, out, cap)` | the lanes for automation and MIDI controllers: name, the lane they are for, how many steps have a value of their own |
+
+- **A track with patterns only has no parts.** `partList` of `cubays.exp.arrange` answers 0 for it. Ask `eventList` too before you take a track or a range for empty.
+- **An event plays its pattern from the first step on**, again and again until the event ends. Several events may play the same pattern: read it once.
+- **Every lane has a length of its own.** It starts again after its own `steps` of `stepPpq` each, also in the middle of the pattern.
+- **Numbers count from 0**, patterns, lanes and steps; Cubase shows them from 1.
+- Not in it yet: the values of the curves, writing.
+
+### `cubays.exp.modifiers` v1 (`cubays/service_modifiers.h`, experimental)
+
+New in Cubays 1.3.0. The MIDI Modifiers of a track (the section of that name in the Inspector): they change what is heard and leave the notes as they are. UI-thread-only. Requires a trusted symbol map, `cubays.exp.arrange`, `cubays.exp.mixer` and every Cubase function and field it uses; returns `NULL` on any miss. Use `cuGetModifiersApi(H)`; the header has a complete example.
+
+| Function | Answers |
+|---|---|
+| `get(track, layer, out)` | whether the section is on, transpose, velocity shift, velocity and length compression in percent, the two randoms and the two ranges |
+| `set(self, track, layer, want, flags, out)` | writes the values named in `want->fields`, none when one of them cannot be taken; `out` is what the track has after it. `CU_MODIFIERS_CHECK_ONLY` writes nothing |
+
+- **What `noteList` gives is what is written, not what is heard.** With `on` and `changes`, reckon with it: pitch + transpose; (velocity + shift) times the percentage; length times the percentage; then the randoms, then the ranges.
+- **Which tracks.** MIDI, instrument, sampler and drum tracks, with `layer` 0. A disabled instrument track has none. An instrument stack has a transpose, a key range and a velocity range for each layer: its handle with `layer` 1 to 8, the `layer` of `CuArrTrack`; one no track plays answers `CU_MODIFIERS_WRONG_KIND`. The key range looks at the note as it is written, before the transpose. The modifiers of a track in the stack act on its own parts only.
+- **Values outside are refused** with `CU_MODIFIERS_OUT_OF_RANGE`; Cubase itself would take the nearest one. A percentage is taken to the nearest tenth. Of a random or a range that is off, `min` and `max` mean nothing.
+- **No row in the Edit History**, as after a change by hand, and none for `cubays.exp.arrange` to undo. To take it back, `set` what `get` gave before. Cubase puts a part of the values of an instrument track into the MixConsole History, of a MIDI track none. Undo and Redo there bring back a target without its `min` and `max`: do not count on them.
+- **Needs no edit** of `cubays.exp.arrange`, works while Cubase plays, and is saved with the project.
+- Not in it: Hermode Tuning (Cubase opens a notice when it is switched on), the presets of the section, MIDI Inserts and MIDI Sends.
+
+### `cubays.exp.automation` v1 (`cubays/service_automation.h`, experimental)
+
+New in Cubays 1.3.0. Reads and writes the automation curves of the active project: volume, pan and mute of a track, the sends, the parameters of inserts and instruments. UI-thread-only. Requires a trusted symbol map, `cubays.exp.arrange`, `cubays.exp.mixer`, `cubays.exp.chain` and every Cubase function, field and vtable it uses; returns `NULL` on any miss. Use `cuGetAutomationApi(H)`; the header has a complete example. A `CuAutoTarget` names the value: the channel or the track with volume, pan, mute, send level or send switch, or the plug-in with a VST3 ParamID. By its track you also reach a track you have just made in the same edit.
+
+| Function | Answers |
+|---|---|
+| `laneInfo(target, out)` | number of points, whether the value jumps or moves between them, Read, Write, lane muted, whether it can be written now and if not why, trim curve, Virgin Territory, the present value |
+| `laneList(track, out, cap, others)` | the curves of a track that have points; `others`: how many there are that have no `CuAutoTarget` |
+| `pointList(target, from, to, out, cap)` | the points of a range |
+| `valueAt(target, ppq, out)` | the value the curve gives at a position, as Cubase calculates it |
+| `normOfDb`, `dbOfNorm` | between decibels and the 0..1 of a volume or send level |
+| `pointsReplace(self, target, from, to, points, count, after, out)` | writes your points into the range in place of what is there, inside an edit of `cubays.exp.arrange` |
+| `setSwitches(self, target, read, write)` | Read and Write; needs no edit |
+
+- **The range is all that changes.** Alone, two points on an empty curve would move the value in the whole project. So `pointsReplace` adds the points that keep the curve outside your range as it was: 1 tick (1/480 quarter note) before and after it, and in an empty curve one at the start of the project. `after` chooses what follows: `CU_AUTO_AFTER_KEEP` the old curve, `CU_AUTO_AFTER_HOLD` your last value up to the next point, `CU_AUTO_AFTER_NOTHING` nothing is added, also not before the range.
+- **Values are 0..1**, volume and send level as the position of the fader: a line between two points is straight in fader position, not in decibels.
+- **Read.** With Read off a curve does nothing. The switch belongs to the channel, send or plug-in, not to one curve, and is in no history: look at `laneInfo().readOn`, switch it on if you need it, and put it back yourself. Cubase couples the two: Write on switches Read on too, Read off switches Write off too.
+- **Part of an edit.** Everything `cubays.exp.arrange` says about an edit holds here: `begin`, then `trackCreate`, `notesAdd`, `pointsReplace` in any order, then `commit` for one Edit History row; one refusal takes all of it back. Refused besides that: `CU_AUTO_CANNOT` (Cubase does not automate the value there), `CU_AUTO_WRITING` (Cubase is recording this curve now), `CU_ARR_LOCKED`.
+- **Undo** brings the old points back exactly. When the row held the first points of a curve, Cubase puts the value back too, in one of the next UI turns. The empty lane stays, hidden and without effect; Cubase leaves the same. While Cubase records automation `rowUndo` answers `CU_ARR_FAILED`.
+- **Your own curve and `trackContent`:** `cubays.exp.arrange` counts every curve with points as other content, also one you wrote. Compare `pointList` with what you wrote before you delete the track.
+- **Put back without Undo:** keep `pointList` of the whole curve before you write, and write what lay between `CuAutoWritten.fromPpq` and `.toPpq` there again with `CU_AUTO_AFTER_NOTHING`.
+- **Curved segments** can be written when `flags` has `CU_AUTO_CAN_CURVE`. Cubase keeps about 160 KB for every different shape until it quits: use few, rounded numbers.
+- Not in it: MIDI controller lanes, trim curves, automation of MIDI parts.
+
+### `cubays.exp.global` v1 (`cubays/service_global.h`, experimental)
+
+New in Cubays 1.3.0. What holds for the whole song of the active project: tempo, time signatures, markers, chords and the arranger, read and written. UI-thread-only. Requires a trusted symbol map, `cubays.exp.arrange` and every Cubase function, field and vtable it uses; returns `NULL` on any miss. Use `cuGetGlobalApi(H)`; the header has a complete example. Positions are quarter notes, bars are counted as Cubase shows them.
+
+| Function | Answers |
+|---|---|
+| `tempoInfo(out)`, `tempoList(from, to, out, cap)` | whether the Tempo track is on, the fixed tempo, the limits; the tempo points of a range, each a jump or the end of a ramp |
+| `tempoReplace(self, from, to, points, count, after, out)` | writes your points into the range in place of what is there |
+| `setTempoTrack(self, on, title)` | the Tempo track on or off: a part of your open edit (no title needed), without one an Edit History row of yours |
+| `signatureList(out, cap)`, `signatureSet(self, bar, bars, num, den, out)`, `signatureRemove(self, bar)` | the time signatures; one from a bar on for some bars or up to the next one; takes one out |
+| `markerList(out, cap)`, `markerAdd(self, marker, numberOut)`, `markerChange(self, which, to)`, `markerDelete(self, which)` | position markers and cycle markers of the Marker track, and which ones are selected. What the user sets by key while there is no Marker track is not among them |
+| `chordInfo(out)`, `chordList(from, to, out, cap)`, `follows(track)` | whether there is a Chord track and how many tracks follow it; the chords; how a track follows them |
+| `chordsReplace(self, from, to, chords, count, after, out)`, `chordParse(text, out)` | writes chords into the range; `"F#m7b5/A"` as a chord |
+| `sectionList(out, cap)`, `sectionAdd(self, section, indexOut)`, `sectionChange(self, index, fields, to)`, `sectionDelete(self, index)` | the sections of the Arranger track, each with "the 2nd of 3 with this name" |
+| `chainList(out, cap)`, `chainSteps(chain, out, cap)` | the arranger chains, and each pass a chain plays; read only |
+| `arrangerMode()`, `setArrangerMode(self, on)` | whether the arranger plays its chain; the switch needs no edit and is in no history |
+
+- **Part of an edit.** Everything `cubays.exp.arrange` says about an edit holds here: `begin`, then these calls and those of the other services in any order, then `commit` for one Edit History row; one refusal takes all of it back.
+- **The range is all that changes.** `after` chooses what follows it: `CU_GLB_AFTER_KEEP` what was there before, from the end of the range on; `CU_GLB_AFTER_HOLD` your last tempo or chord up to the next one; `CU_GLB_AFTER_RAW` nothing is added. A ramp that crosses a border keeps its line outside; to meet it, a point can lie 1 tick (1/480 quarter note) beside a border.
+- **Put back without Undo:** keep the list of the whole song before you write, and write it again over the whole song with `CU_GLB_AFTER_RAW`.
+- **What moves with it.** On tracks with musical time base everything keeps its quarter note, on tracks with linear time base its second. An edit takes effect call by call: write the tempo first, with `setTempoTrack` where it is off, then the rest lies where you say, on linear tracks too. Later time signatures keep their bar numbers.
+- **Following tracks.** A track that follows the chords gets other notes from Cubase when a chord changes, in the same row: `CuGlbWritten.tracksChanged` and `.tracks` name them. Tell the user.
+- **A missing track** (Marker, Chord, Arranger) is made by the first write, in the same row; `trackMade` says so for chords.
+- **"The second chorus"** can be the second section of that name from the left (`CuGlbSection.nth`) or the second time it is heard (`CuGlbChainStep.nth`): use the second while `arrangerMode` is 1, and say which one you took. All passes of one section are the same place in the project, an edit there changes each of them.
+- Not in it: scale events, voicings, changing chains, how a track follows the chords, the Transpose and Signature of single parts.
+
+### `cubays.exp.time` v1 (`cubays/service_time.h`, experimental)
+
+New in Cubays 1.3.0. Works on a stretch of the song with everything that lies in it. UI-thread-only. Requires a trusted symbol map, `cubays.exp.arrange`, `cubays.exp.automation`, `cubays.exp.global` and every Cubase function, field and vtable it uses; returns `NULL` on any miss. Use `cuGetTimeApi(H)`; the header has a complete example and says exactly what moves.
+
+| Function | Answers |
+|---|---|
+| `timeInsert(self, at, length, tracks, count)` | puts empty time in; what starts there or later moves back |
+| `timeRemove(self, from, to, tracks, count)` | takes a stretch out with all that is in it; what is behind it moves up |
+| `timeCopy(self, from, to, at, how, tracks, count)` | copies a stretch: `CU_TIME_INSERT` moves back what is at the new place, `CU_TIME_OVER` lays the copy on top of it |
+
+- **Part of an edit**, as everything that writes: `begin` of `cubays.exp.arrange`, these calls with those of the other services in any order, `commit` for one Edit History row; one refusal takes all of it back.
+- **All tracks or some.** `NULL`, 0 is the whole song: every track, hidden ones too, automation, tempo, time signatures, markers, chords, arranger sections. Named tracks move alone with their automation; a folder stands for all tracks in it.
+- **Whole bars.** Every time signature stays with the music it stood at, and one can only stand at the start of a bar: take the positions from `posAtBar` and put in, take out or copy whole bars, else the call is refused when a signature would come inside a bar.
+- **A copy of the whole song** brings its tempo and its time signatures; behind it both are as before.
+- **Across a border** a part or an audio event is cut; a cycle marker or an arranger section gets longer or shorter. Pieces have new ids, all else keeps its id.
+- **Locked.** With the whole song locked and frozen tracks stay where they are, their automation moves: say so, or name the tracks. A locked track you name, itself or by its folder, and a part an insert would have to move against its lock attributes are `CU_ARR_LOCKED`.
+- Not in it: locators, the cursor, the chains of the arranger.
+
+### `cubays.exp.mixer` v1 (`cubays/service_mixer.h`, experimental)
+
+New in Cubays 1.3.0. UI-thread-only. Reads and sets volume, pan, mute and solo of a mixer channel of the active project. Requires a trusted symbol map and every Cubase function, field and vtable it uses; returns `NULL` on any miss. Use `cuGetMixerApi(H)`. Channels are `CuDeviceId`s, the same numbers as in `cubays.exp.mixer_history`. Do not store them: when the project is opened again, some channels get another number.
+
+| Function | Answers |
+|---|---|
+| `channelOfTrack(track)` / `trackOfChannel(id)` | the channel of an audio, instrument, sampler, group, FX, VCA or MIDI track, or of an input or output, and back; 0 / `NULL` = none, or no handle yet |
+| `outputs(out, cap)` | the output channels, count-or-fill |
+| `channelName(id, buf, cap)` | the name the MixConsole shows |
+| `info(id, out)` | audio or MIDI channel, which values it has, which of them leave a MixConsole History entry, output / VCA / Link Group / Q-Link, and which values take linked channels along |
+| `get(id, which, out)` | one value: the number, its unit and range, Cubase's own 0..1, and Cubase's text |
+| `set(self, id, want, out)` | writes one value or several, and says what they read afterwards |
+| `toText`, `fromText` | the text of a value, and the value of what a person types; anything that is not a value is refused |
+| `toNormalized`, `fromNormalized` | between the unit and Cubase's own 0..1 (the fader's position) |
+| `automation(id, which, out)` | Read, Write, the points on that value's curve, and whether a write would stay |
+| `soloState(id, out)` | whether anything is soloed, this one's own mute, whether it is muted only by a solo |
+| `linked(id, which, out, cap)` | the channels a change of this value takes along right now |
+
+- Units are the owner's: dB (`CU_MIX_SILENCE_DB` = -oo) and -100 (L) .. 100 (R) on audio channels; on a MIDI channel (`CU_MIX_KIND_MIDI`) volume is 0..127 and pan -63..63, with -1 and -64 for "Off". Look at `kind` or `unit` before you add decibels.
+- Results are a `CuMixStatus`. Below 0: nothing was written, and `CuMixResult.refused` names the value (0 when it is none of them: `CU_MIX_BUSY` while Cubase has a dialog open, or while the user holds a linked control and you asked for `CU_MIX_ONLY_THIS`). `CU_MIX_NOT_HELD` (1): written, but a value reads something else now or could not be read back; `differs` says which, and the result has what it is.
+- **Pan** is one number only on a channel whose panner has one handle: the Stereo Balance Panner, a mono channel into a stereo bus, a stereo channel into a mono bus. With the Stereo Combined or Dual Panner, a surround panner or none (a mono channel into a mono bus), `values` lacks `CU_MIX_PAN` and every call for it answers `CU_MIX_OTHER_PANNER`.
+- **Ask before you write.** With Read on and points on the curve Cubase takes the value back, at once while stopped and within a moment while playing (then `set` still answers `CU_MIX_OK`). `automation` says so beforehand, for one channel: ask it for each of `linked` too. The service does not refuse it.
+- **Mute and solo.** A solo mutes every other channel through the same switch the owner uses. `get` reads what the M button shows; `soloState().ownMute` is the owner's own mute, which returns when the solo ends. While something is soloed `set` refuses a mute (`CU_MIX_SOLO_ACTIVE`): it would be lost or change the solo. A VCA fader cannot be muted and soloed at once: the one ends the other.
+- **Linked channels move along**, as with the owner's fader: Link Groups, Q-Link, VCA faders, and the channels routed into a group, FX or output channel you mute (a Cubase preference, on by default; the mute of "Stereo Out" takes nearly the whole project). `linkedValues` and `linked` say it beforehand. To put a change back, read every channel first and write each with `CU_MIX_ONLY_THIS`. A VCA fader and a mute that goes on to sources refuse that flag (`CU_MIX_LINKED`; `leadsValues` names these values beforehand): write those first, without it, and the others after them (after a VCA fader's volume in a later UI turn).
+- **History.** Volume and pan of an audio channel make a MixConsole History entry about 0.3 s later. Changes of one value within 10 s are one entry, also with a move the user just made, and a value set back within that time leaves none; another entry in between ends it. Mute, solo and all values of a MIDI channel make no entry, so keep the old value if you offer an undo.
+
+```cpp
+const CuMixerApi* mx = cuGetMixerApi(H);
+if (mx) {
+    CuDeviceId ch = mx->channelOfTrack(track);
+    CuMixAutomation au{ sizeof au };
+    if (ch && mx->automation(ch, CU_MIX_PAN, &au) == CU_MIX_OK && au.holds) {
+        CuMixEdit want{ sizeof want, CU_MIX_PAN | CU_MIX_MUTE };
+        want.pan = -46;                                     // L46
+        want.mute = 0;
+        CuMixResult now{ sizeof now };
+        int s = mx->set(H, ch, &want, &now);                // CU_MIX_OK, CU_MIX_NOT_HELD: now.pan ..., below 0: refused
+    }
+}
+```
+
+### `cubays.exp.view` v1 (`cubays/service_view.h`, experimental)
+
+New in Cubays 1.3.0. UI-thread-only. Selects tracks, MIDI parts and notes of the active project for the owner, and brings a track, a stretch of time or the editor of a part in sight. Requires a trusted symbol map; returns `NULL` when nothing of it works on this Cubase build, and a single function can be `NULL`: ask `CU_SVC_HAS_FN`. Use `cuGetViewApi(H)`. Tracks are those of `trackList`, parts and notes those of [`cubays.exp.arrange`](#cubaysexparrange-v1-cubaysservice_arrangeh-experimental).
+
+| Function | Answers |
+|---|---|
+| `selectedTracks(out, cap)` / `selectedParts(out, cap)` / `selectedNotes(part, out, cap)` | what is selected, count-or-fill |
+| `keepSelection(self, kept)` / `putSelectionBack(self, kept)` | keeps the whole selection, also audio events / selects that again and nothing else |
+| `selectTracks(self, tracks, count)` / `selectParts(self, parts, count)` / `selectNotes(self, part, notes, count)` | replaces what is selected; count 0: nothing is. `selectParts` also scrolls to the first part, and selects the tracks when "Track Selection Follows Event Selection" is on |
+| `selectTracksAsClicked(self, tracks, count)` | as `selectTracks`, and the record enable follows as at a click; not while Cubase records |
+| `visibleRange(out)` | the time the project window shows |
+| `showTrack(self, track)` | scrolls to the track when it is not wholly in sight |
+| `showRange(self, startPpq, endPpq)` | zooms to it; Cubase's "Undo Zoom" takes it back |
+| `scrollTo(self, startPpq)` | scrolls along the time, `startPpq` at the left edge (near the project end Cubase stops at the scroll end); the zoom stays |
+| `showEditor(self, part)` | selects the part and opens the Lower Zone with its editor |
+| `selectedRange(out, tracks, cap, count)` | the range of the Range Selection tool in the project window and the tracks it covers, with a folder those inside it too; `CU_VIEW_NONE`: there is none |
+| `editorRange(out, parts, cap, count)` | the same in the Key Editor (not the Drum, Score or List Editor), and the parts an edit in it changes, also when there is no range |
+| `editorParts(view, parts, cap)` | the parts an edit changes in the Key Editor whose event display `view` is, for a mod that is in that editor already |
+
+- Results are a `CuViewStatus`. Below 0: not done. `CU_VIEW_NOT_SEEN` (above 0): done, but the owner cannot see it now, because the project window is minimised or the track is hidden or in a closed folder.
+- **The selection is the owner's.** Change it to show him something, not to work: every edit of the core's services takes handles and ids. Call `keepSelection` before and `putSelectionBack` after.
+- **Nothing is armed** (except by `selectTracksAsClicked` while Cubase does not record). With "Enable Record on Selected Audio Track" or "... MIDI Track" on, Cubase arms the track that gets the selection and disarms the one that had it. Here both stay as they are, so what the owner records on does not change.
+- Nothing here is in a history or changes the project, no window comes to the front, and the keyboard stays where it is. `CU_VIEW_TYPING`: it could not, so nothing was done. That is while a text field of Cubase is open in the project window, and for `showEditor` while the owner types in the Lower Zone, as in a terminal there: the editor would take its place. With a button of a mod in the Lower Zone it works.
+- **What he points at now.** A range is told while it is on his screen: with a tool that selects objects it is gone, and with the Range Selection tool it is there again. It goes along to the tracks he selects; with none selected it is on no track and not told. No note is selected any more once their editor is closed; `editorRange` tells which parts are open. For "these bars", take the range first, then what is selected, then the locators of [`cubays.exp.song`](#cubaysexpsong-v1-cubaysservice_songh-experimental) while the cycle is on.
+- `showEditor` answers `CU_VIEW_KEEPS` when the editor is open and "Editor Content Follows Event Selection" is off: the part is selected, and the editor shows what it showed. That is the owner's setting; say so instead of closing his editor.
+
+```cpp
+const CuViewApi* view = cuGetViewApi(H);
+uint64_t his = 0;
+if (CU_SVC_HAS_FN(CuViewApi, view, showEditor) && view->keepSelection(H, &his) == CU_VIEW_OK) {
+    int s = view->showEditor(H, part);                                  // 0 or above: he sees the part you mean
+    // ... when he is done with it:
+    view->putSelectionBack(H, his);
+}
+```
+
+### `cubays.exp.chain` v1 (`cubays/service_chain.h`, experimental)
+
+New in Cubays 1.3.0. UI-thread-only. Finds plug-ins, loads and removes them in the insert slots, the instrument slot and the channel strip of a mixer channel, and reads and sets the channel's sends, output, bypasses and side-chains. Requires a trusted symbol map and every Cubase function, field and vtable it uses; returns `NULL` on any miss. Use `cuGetChainApi(H)`. Channels are the `CuDeviceId`s of `cubays.exp.mixer`, the plug-in in a slot is the `CuDeviceId` that `cubays.exp.plugins` takes. Do not store either for after the project was closed.
+
+| Function | Answers |
+|---|---|
+| `ready()` | whether a plug-in can be loaded or removed and a destination chosen now, and if not, why |
+| `find(text, kinds, out, cap)` / `plugin(identity, out)` | the installed effects and instruments whose name or maker has every word, best match first, count-or-fill / the one with this identity |
+| `slotCount(id, hasInstrument)` / `slot(id, slot, out)` | how many inserts, and whether there is an instrument slot / what a slot holds: device, identity, name, on, bypassed, missing, deactivated, window open, and what is lost with it |
+| `load(self, id, slot, want, out)` | loads a plug-in, also with a kept state and its switches: putting one back is one call |
+| `remove(self, id, slot, device, flags, out)` | empties a slot |
+| `sendCount(id)` / `send(id, number, out)` / `setSend(self, id, number, want, out)` | a send's destination, level, pre / post and switch |
+| `output(id, out)` / `setOutput(self, id, want, flags, out)` | where the channel's output goes |
+| `destinations(id, number, out, cap)` | what Cubase offers now for a send, or with number -1 for the output |
+| `moveSlot(self, id, from, to, device, flags, out)` / `orderSlots(self, id, devices, count, flags, out)` | moves a plug-in to another insert slot of its channel / brings all of them into an order |
+| `midiOut(track, out)` / `midiPorts(track, out, cap)` / `setMidiOut(self, track, port, channel, flags, now)` | where a MIDI or instrument track plays / what its output list offers / sets the output, the MIDI channel or both |
+| `strip(id, slots, cap)` / `stripModules(slot, out, cap)` | the places of the channel strip in the order of the signal / the modules that fit a place |
+| `bypass(id, slot, on)` / `setBypass(self, id, slot, device, on, flags, out)` | the bypass of an insert, a strip module, the EQ or the Pre section |
+| `sideChain(id, slot, out, cap, on)` / `sideChainSources(id, slot, out, cap)` / `setSideChain(self, id, slot, device, on, flags, out)` | the side-chain inputs of a plug-in and its switch / the sends, outputs and direct routings that go into them / sets the switch |
+| `modulatorSlots(id)` | how many modulator slots a channel has |
+| `mixHistory(self, out)` | the newest entry of the MixConsole History each way, and whether one is on its way |
+
+- Results are a `CuChainStatus`. Below 0: refused, nothing was changed. Above 0: something was changed, but not as asked; after `CU_CHAIN_LOAD_FAILED` the slot is empty and the old plug-in is gone, so put it back. `CU_CHAIN_CANNOT_TELL`: it was done, but the project or channel was closed meanwhile or could not be read. `CU_CHAIN_UNCHANGED`: Cubase did not do it, and the slot holds what it held. `CU_CHAIN_CHECK_ONLY` makes every check and writes nothing.
+- **Say what is lost before you replace or remove.** `replaces` / `device` is the plug-in the owner agreed to lose; if the slot holds another one by then, the call refuses (`CU_CHAIN_SLOT_CHANGED`). `CU_CHAIN_SLOT_LOSES` are the flags of what a load with the kept state does not bring back: the settings of a plug-in that is missing on this computer, automation, further outputs of an instrument, sends into its side-chain and its side-chain switch, Quick Controls, modulators, and a Pin Connector or arrangement that is not the default. The comment on `load` in the header has the whole list, with the few things no flag says. Automation of a plug-in on an output channel is not found.
+- **A name is not a plug-in.** Several can have the same name: show `find`'s candidates, keep the identity. The same instrument can be in the project twice: take the device from the slot, and take it again after every load, for it is a new one.
+- **A deactivated plug-in or a disabled track is not touched.** `load` and `remove` answer `CU_CHAIN_DEACTIVATED`, also when it is not clear; `slot` says so with `CU_CHAIN_SLOT_DEACTIVATED`. The owner switches it on first, or ends Constrain Delay Compensation when that has the plug-in switched off. While a track is disabled Cubase may have no channel for it at all (`CU_CHAIN_GONE`).
+- **Channel strip.** Its places have slot numbers by what they are for (`CU_CHAIN_STRIP_COMPRESSOR` ..), for `slot`, `load`, `remove` and the bypass; the owner can change their order, `strip` tells it. Only what `stripModules` lists fits a place, and it fits nowhere else (`CU_CHAIN_WRONG_KIND`): the strip's modules have identities of their own, also where an insert plug-in has the same name. The EQ (`CU_CHAIN_STRIP_EQ`) and the Pre section (`CU_CHAIN_PRE_SECTION`) are always there and cannot be loaded or removed. The values of all of them are read and set with `cubays.exp.plugins`.
+- **Side-chain** from another channel: `setSideChain` on, then `setSend` of that channel with a destination of `sideChain`. Cubase does not offer the inputs before the switch is on, and switching it off leaves the sends pointing there. Taking the plug-in out empties them: keep the switch, `sideChainSources` and each `send` before.
+- **Modulators** are in slots `CU_CHAIN_MODULATOR_SLOT + 0`, `1` .., for every function that takes an insert slot; `find` and `load` know them as the kind `CU_CHAIN_MODULATOR`. What they move is in [`cubays.exp.modulation`](#cubaysexpmodulation-v1-cubaysservice_modulationh-experimental): keep its `list` before `remove`, for a removal cuts every connection (`CU_CHAIN_SLOT_MODULATES`). Put a modulator back with `load`, its state and its connections: Cubase's own Undo of a removal asks the owner in a dialog and brings it back without them.
+- **A load blocks Cubase** until the plug-in is there (11 s have been seen for the first one in a session). Say so before, and do not repeat the call.
+- **Moving keeps the plug-in.** `moveSlot` and `orderSlots` do what dragging does: the same plug-in with the same `CuDeviceId` is in the other slot, and nothing of `CU_CHAIN_SLOT_LOSES` is lost. Its automation Read and Write stay on too, which dragging switches off. Never use `remove` and `load` for it. A move into a taken slot pushes the others on, so for a wanted order give `orderSlots` all of it: `devices[i]` is to be in slot `i`, 0 for an empty one. `crossedFader` says how many plug-ins came to the other side of the channel's fader. To take it back, call `orderSlots` with the order there was, never Cubase's Undo: it loads every insert of the channel anew, and the sends into their side-chains, their Quick Controls and Read and Write are gone then.
+- **A MIDI output is in no history**, also when the owner sets it: keep what `midiOut` said and set that to put it back. A port is found again by its name; `id` only chooses between two of the same name, in this session. An instrument track plays its own instrument (`CU_MIDI_OUT_FIXED`), so only its channel can be set. Setting stops the notes that sound there.
+- `moveSlot`, `orderSlots`, `midiOut`, `midiPorts` and `setMidiOut` can be `NULL` while the rest of the service is there: ask `CU_SVC_HAS_FN(CuChainApi, cc, moveSlot)`.
+- **Destinations** are found again by kind and name; `bus` and `channel` only choose between two of the same name. A renamed group is `CU_CHAIN_NOT_ALLOWED`, two of one name without a number `CU_CHAIN_AMBIGUOUS`. A destination that would make a loop is not offered. Choosing one does not switch the send on.
+- **Not now.** Every write, and `destinations`, answers `CU_CHAIN_BUSY` while a menu, a drop-down list or another popup is open, for it keeps what it was opened for. Writes also while Cubase loads a plug-in into any slot, undoes or redoes. Loading, removing and choosing a destination are also refused while Cubase records; playing is no reason.
+- **History.** Inserts, sends and outputs make a MixConsole History entry about 0.3 s later; sends and outputs set in one UI turn are one entry. A slot change and a change of values are never one: a send set while a load is not noted yet gets no entry at all, and Undo leaves it. Between a slot change and a change of values, also one made with `cubays.exp.mixer`, wait until `mixHistory` has nothing pending. `history` speaks only of the call's own entry. Loading, replacing or removing an instrument makes none in any history, so Undo would take back an older step: put it back with `load`.
+- **Your write and the owner's.** A write never goes into the entry of a change the owner made before it: until Cubase has noted that change (0.3 s) an insert, send or output write answers `CU_CHAIN_BUSY`, so ask again a little later. The other way round Cubase itself can put them together: a change of the owner before your entry is there, or within 10 s to the same values, goes into your entry. Compare `send`, `output` or `slot` with what you wrote before you offer to undo. A change you have just made with `cubays.exp.mixer` counts like one of the owner's.
+- A plug-in that faults while it takes its state gives `CU_CHAIN_STATE_LOST`, as `writeState` does. Every other fault during a write is passed on, not turned into a status. Known issue: after a plug-in has crashed inside a load, every write answers `CU_CHAIN_BUSY` until Cubase is started again.
+
+```cpp
+const CuChainApi* cc = cuGetChainApi(H);
+CuChainPlugin found[8];
+if (cc && cc->find("compressor", CU_CHAIN_EFFECT, found, 8) > 0) {      // more than one: let the owner choose
+    CuChainSlot old{ sizeof old };
+    if (cc->slot(ch, 0, &old) == CU_CHAIN_OK && !(old.flags & CU_CHAIN_SLOT_LOSES)) {
+        CuChainLoad want{ sizeof want };
+        want.replaces = old.device;                                     // 0: the slot has to be empty
+        strcpy_s(want.identity, found[0].identity);
+        CuChainLoaded now{ sizeof now };
+        int s = cc->load(H, ch, 0, &want, &now);                        // CU_CHAIN_OK: now.device is in the slot
+    }
+}
+```
+
+### `cubays.exp.modulation` v1 (`cubays/service_modulation.h`, experimental)
+
+New in Cubays 1.3.0. UI-thread-only. What the modulators of a track move, and by how much. Requires a trusted symbol map, what `cubays.exp.chain` requires, and Cubase's modulators; returns `NULL` on any miss. Use `cuGetModulationApi(H)`. The modulators themselves are loaded, removed and bypassed with [`cubays.exp.chain`](#cubaysexpchain-v1-cubaysservice_chainh-experimental), and their own values are parameters for [`cubays.exp.plugins`](#cubaysexpplugins-v1-cubaysservice_pluginsh-experimental).
+
+| Function | Answers |
+|---|---|
+| `outputCount(modulator)` | how many outputs it has: one for every kind Cubase 16 comes with |
+| `list(modulator, out, cap)` | its connections: output, target, depth, polarity, on; count-or-fill |
+| `connect(self, want, flags, out)` / `set(self, want, flags, out)` / `cut(self, which, flags, out)` | makes a connection with its settings / changes them / takes it away |
+| `rootValue(target, out)` | the owner's own setting of a value that is moved now |
+
+- **Targets**: a parameter of a plug-in (`CU_MODULATION_PARAMETER`), the volume, the pan or a send level of the channel, all on the track of the modulator (`CU_MODULATION_OTHER_TRACK`). One output moves one value once (`CU_MODULATION_EXISTS`: use `set`). Another value the owner has connected, such as the mute, is listed as `CU_MODULATION_OTHER`; hand that target back to change, cut or make the connection again.
+- **Depth** is -1 to 1 of the whole range of the value, not of the way to its end: 0.25 moves a cutoff by a quarter of its knob. `CU_MOD_BIPOLAR` goes to both sides of the setting, `CU_MOD_UNIPOLAR` to one.
+- **A value that is moved reads as it is this moment** in the other services, also in `cubays.exp.mixer`. `rootValue` gives the setting; writing the value as always changes the setting.
+- **Two ways.** The modulation functions of the host table (`modulationList` ..) take handles of watched tracks and tell of changes, for a mod whose window follows the owner. This service takes device ids on any track and the values of the channel, and connects with the depth in one step: a new mod that writes takes this one. Both make the same calls into Cubase.
+- **History.** One write is one entry in the MixConsole History, about 3 s later; what is refused meanwhile is as for `load` of `cubays.exp.chain`. To take a write back, write what there was.
+- The drawn curve of a Shaper and the script of a ModScripter are no parameters: they are only in the plug-in's state.
+
+```cpp
+const CuModulationApi* mo = cuGetModulationApi(H);
+CuModulation c{};
+c.modulator = lfo;                                    // CuChainSlot.device of a modulator slot
+c.target = { synth, CU_MODULATION_PARAMETER, cutoffId };
+c.depth = 0.3;
+c.on = 1;
+if (mo && mo->connect(H, &c, 0, nullptr) == CU_CHAIN_OK) { /* the cutoff moves */ }
+```
+
+### `cubays.exp.quick_controls` v1 (`cubays/service_quick_controls.h`, experimental)
+
+New in Cubays 1.3.0. UI-thread-only. The eight Quick Controls of a track and of a plug-in by device id, on any track and for instruments too, and which parameter of a plug-in the user moves by hand. Requires a trusted symbol map and what `cubays.exp.chain` requires; returns `NULL` on any miss. Use `cuGetQuickControlsApi(H)`.
+
+| Function | Answers |
+|---|---|
+| `list(device, out, cap)` | of a channel those of its track, of a plug-in its own: what each points to, its name and its value as Cubase shows them; count-or-fill |
+| `point(self, device, number, target, flags)` | lets number 0 .. 7 point to a value, with `target` `NULL` to nothing |
+| `learnStart(self, plugin)` / `learnPoll(self, plugin, &paramId, &before)` / `learnStop(self, plugin)` | listens to the controls of a plug-in; the poll answers 1, the ParamID of a control the user has taken in its window, and its value when the learn began |
+
+- **Targets** are those of [`cubays.exp.modulation`](#cubaysexpmodulation-v1-cubaysservice_modulationh-experimental). A Quick Control of a track points to any value of the same track, that of a plug-in only to a parameter of its own. Set the value through its target, with `cubays.exp.plugins`, `cubays.exp.mixer` or `cubays.exp.chain`.
+- **No undo.** Cubase keeps none of what a Quick Control points to, and does not mark the project as changed. Note what `list` gave and point it there again.
+- **The learn points nothing anywhere.** It has no part in Cubase's own learn. One gesture is one control: what a macro knob moves along is left out. It goes on until `learnStop`, or until the plug-in or the project is gone (`CU_QUICK_CONTROL_NO_LEARN`), also when the user selects another track.
+- **Two ways.** `insertQc*` and `trackQc*` of the host table take handles of watched tracks and tell of changes, for a mod whose window follows the owner.
+
+```cpp
+const CuQuickControlsApi* q = cuGetQuickControlsApi(H);
+if (q && q->learnStart(H, synth) == CU_CHAIN_OK) { /* "turn the control you mean", then from a timer: */ }
+
+uint32_t id = 0;
+double before = 0;
+if (q->learnPoll(H, synth, &id, &before) == 1) q->learnStop(H, synth);     // it is parameter `id` of the synth
+```
+
+### `cubays.exp.meters` v1 (`cubays/service_meters.h`, experimental)
+
+New in Cubays 1.3.0: the level meters of the mixer channels, and where in the song a channel went over 0 dB. UI thread only. Use `cuGetMetersApi(H)`: on an older core, or on a Cubase build without a trusted symbol map, it returns `NULL`. It only reports: no meter, no highest value and no clip lamp of the user is changed or reset, and nothing is stopped.
+
+| Function | Does |
+|---|---|
+| `read(channel, out)` | what the meter of a channel shows now: the level of each side, the highest since the user's last reset, the clip lamp, and the meter position (input, post fader, post panner) |
+| `watch(self, channels, count, seconds)` | begins to watch these channels: usually the main output, or those the user names. `NULL` and 0: all of the active project. Answers how many. An earlier watch of the mod is replaced |
+| `result(self, out)` | whether the watch runs or why it ended, for how long, and how many channels went over 0 dB |
+| `watched(self, overOnly, out, cap)` | the channels of the watch, or only those that went over |
+| `channel(self, channel, out, overs, cap)` | the highest of each side since the watch began, and the stretches over 0 dB: from, to, the highest in it, how many overs |
+| `stop(self)` | ends the watch; the results stay until the next one |
+
+```cpp
+#include <cubays/service_meters.h>
+#include <cubays/service_mixer.h>
+
+static CuDeviceId g_out;                             // the main output
+
+static void beforePlaying()
+{
+    const CuMetersApi* m = cuGetMetersApi(H);
+    const CuMixerApi* mixer = cuGetMixerApi(H);
+    if (m && mixer && mixer->outputs(&g_out, 1) > 0) m->watch(H, &g_out, 1, 0);
+}
+
+static void whereItClips()                           // while it plays or later
+{
+    const CuMetersApi* m = cuGetMetersApi(H);
+    CuMeterOver overs[CU_METERS_MAX_OVERS];
+    const int n = m ? m->channel(H, g_out, nullptr, overs, CU_METERS_MAX_OVERS) : 0;
+    for (int i = 0; i < n; ++i)
+        H->log(H, CU_LOG_INFO, "over from %.2f to %.2f (quarter notes), up to %.1f dB", overs[i].fromPpq, overs[i].toPpq, overs[i].highest);
+}
+```
+
+- **Channels** are the `CuDeviceId` of [`cubays.exp.mixer`](#cubaysexpmixer-v1-cubaysservice_mixerh-experimental). The main output ("Stereo Out") is the first of its `outputs`; when a project has several, the core does not tell which one is the Main Mix: watch them all. A track's channel comes from `channelOfTrack`. A MIDI channel and a VCA fader answer `CU_METERS_NO_LEVEL`.
+- **The values are Cubase's own**, at the user's meter position and with the fall-off of the Preferences, for channels out of sight and with every MixConsole closed too. A level read now and then can miss a short peak; the highest value cannot, and a watch sees every value Cubase writes, about 60 a second. A muted channel, and what already went into a muted output, shows nothing after the fader. An export has channels of its own and moves no meter.
+- **Stretches.** Overs with at most one second between them (`CU_METERS_GAP_SECONDS`) are one stretch. Of a channel the 64 stretches with the highest peaks are kept (`CU_METERS_MAX_OVERS`), in the order they happened; `CU_METERS_CUT` says that there were more and `stretches` how many. As with Cubase's lamp, exactly 0 dB is over on an output channel only.
+- **How exact a place is.** Within 0.05 s of the place in the file with audio blocks of 480 samples, with latency in the channel too (measured); about 0.1 s at 2048 and 0.2 s at 4096. The end can be earlier: Cubase's meter falls slowly, and what is quieter than that is not seen. A sound that fades out ends in the list at most when the meter would still need its way down to 0 dB, 0.05 s for each dB at a fall-off of 20 dB a second, 0.11 s at 9. For the same reason one long over with a loud peak in it can count as two `overs`.
+- **Jumps.** A stretch never goes across a start, a stop, the end of a cycle or a click in the ruler; `run` counts these pieces, so a cycle gives the same place once for each round. For a moment after a jump the meter still shows the sound before it: when the channel was over then, the first 0.08 s count to that stretch, and a short over exactly there has no place of its own.
+- **When Cubase is not playing** (an instrument played by hand), `CU_METERS_NOT_PLAYING` is set and `from` and `to` are where the project cursor stands.
+- **The end of a watch.** By `stop`, after its time (`CU_METERS_DEFAULT_SECONDS`, at most an hour), when another project becomes active (its results go too), and with the mod. A channel that is deleted keeps what was seen of it, and is watched again about a second after Undo has brought it back.
+- **What it costs.** The hook goes in when the first mod asks for the service, about 0.1 s once; when Cubase is playing then, with the first watch, and that can be heard as a drop-out with very small audio buffers (all threads stand still for 1 to 2 ms). Ask for the service in `CubaysModMain`, before the mod puts in hooks of its own (those already waiting become active with it). Without a watch the hook costs one comparison for each channel and update, with one 1 to 2 microseconds; with 165 channels that is 1 to 2 % of the UI thread. `read`, and `watch` with a list, look each channel up by its id: up to 0.4 ms in a project of 200 tracks.
+- When a call into Cubase fails, every function answers `CU_METERS_UNAVAILABLE` for the rest of the session, and the log says so.
+
+### `cubays.exp.mixer_history` v1 (`cubays/service_mixer_history.h`, experimental)
+
+New in Cubays 1.2.0 (`NULL` on a 1.0.0 core). UI-thread-only. Requires a trusted symbol map and all MixConsole History symbols/vtables/hooks; returns `NULL` on any miss. Use `cuGetMixerHistoryApi(H)`.
+
+| Function | Answers |
+|---|---|
+| `subscribe(self, cbs, user)` / `unsubscribe(self, token)` | UI-thread `onGate` (`CU_MH_DENY > CU_MH_ALLOW > CU_MH_PASS`), `onChangeBound`, `onCommitIdlePre`, `onCommitIdlePost`, `onUndoRedo`, `onChangeFreed`, `onFormatName`; `CU_MH_FLAG_FIXUP_CHANNEL_BIND` makes the core repair how Cubase binds an entry to its device before `onChangeBound`: an entry that Cubase binds to a channel again (Delete Track, then Project Undo) keeps the device it was recorded for, and an entry of an F11 rack instrument, which Cubase leaves without a channel, gets the instrument's active output channel |
+| `hostClockSec(outSec)` / `trackerState(out)` | reads Cubase's transport clock and active tracker `ProjectData` snapshot |
+| `readGateValueNormalized(ctx, outNorm)` | lazily reads the gated parameter's normalized float inside `onGate` |
+| `changeInfo(change, out)` | reads plain fields of a live opaque `CuMixerChangeId` (ABA-safe) |
+| `resetMergeWindow()` | clears Cubase's merge window timestamp on the active project |
+| `keepApart()` | right after a write of yours: the row of that write stays by itself, and a move of the user on the same value within the 10 seconds starts his own. A move within the 0.3 s before Cubase makes your row still joins it, and while the user holds a control your value waits and comes in one row with his |
+| `listPendingKeys`, `listStagedKeys`, `probeKey`, `erasePendingKey`, `eraseStagedKey`, `flushStaged` | queue inspection and pruning helpers valid inside `onCommitIdlePre` (`probeKey` fills a `CuMixerKeyStatus`: set its `structSize` first). A pending key whose device is gone would keep Cubase from making any row; the core drops it as soon as another key is ready |
+| `pushValueCarrier(devId, paramTag, paramValue, anchorTitleUtf8, suffixUtf8, titleOutUtf8, titleOutCap, diagOut)` | adds an entry to the MixConsole History that carries no value change: it names parameter `paramTag` of plug-in `devId` and stores `paramValue` as both its Undo and Redo value, so Undo / Redo of it changes nothing and exists to be noticed in `onUndoRedo`. The title is `<device> / <suffixUtf8>`: the device part is Cubase's own title for the entry with the parameter part cut off (`anchorTitleUtf8` is the parameter's title, to find where that part starts). Returns the entry's change id (the id the callbacks report; the History owns the entry, nothing to release) or 0, with `*diagOut` saying why (a `CuCarrierDiag`); the final title is copied to `titleOutUtf8` as UTF-8, cut at a code point boundary to `titleOutCap` bytes |
+| `retitleChange(change, suffixUtf8)` | renames a live entry to `<device> / <suffixUtf8>` (the device part is what its title has before the first ` / `) |
+
+`CuCarrierDiag` says why `pushValueCarrier` returned 0. `CU_CAR_OK`: it was not tried (not called on the UI thread, Cubays shutting down, `devId` 0 or `suffixUtf8` NULL). While building the entry: `CU_CAR_NO_SERVICE` and `CU_CAR_ALLOC_FAILED` (nothing was built), `CU_CAR_NO_CHANNEL` (the entry could not be bound to an output channel), `CU_CAR_FAULT_CONSTRUCT`. While adding it to the History: `CU_CAR_EMPTY_ACTION` (the entry held no change, or Cubase dropped it at once), `CU_CAR_NO_CHANNEL_AT_COMMIT` (the entry had lost its channel since building), `CU_CAR_FAULT_COMMIT`. After `CU_CAR_NO_CHANNEL`, `CU_CAR_FAULT_CONSTRUCT` and `CU_CAR_FAULT_COMMIT` Cubase objects may be left half built: do not call it again in this session. After the others no entry is left and a later call may succeed.
+
+### `cubays.exp.project` v1 (`cubays/service_project.h`, experimental)
+
+New in Cubays 1.3.0 (`NULL` on an older core). UI-thread-only, read-only. Requires a trusted symbol map and verified project
+reads; returns `NULL` otherwise. Use `cuGetProjectApi(H)`.
+
+| Function | Answers |
+|---|---|
+| `activation(out)` | the number of the current activation (> 0) |
+| `key(out)` | the number of the active project (> 0), the same for as long as it stays open, also before its first save |
+| `name(utf8, cap, required)` | the active project's name for display, UTF-8, as its window title shows it; `required` as in `activeFile` |
+| `activeFile(utf8, cap, required)` | the full UTF-8 path of the active project's file (local drives); `required` gets the bytes needed with the NUL |
+| `snapshot(self, out)` | remembers the active project's file for your mod; set `out->structSize` first |
+| `matches(self, snap, file)` | `CU_PROJECT_OK` when your last snapshot still holds and `file` (absolute UTF-8 path on a local drive) is the active project's file |
+
+```cpp
+#include <cubays/service_project.h>
+
+const CuProjectApi* p = cuGetProjectApi(H);
+// Which file is active (no proof).
+uint32_t need = 0;
+if (CU_SVC_HAS_FN(CuProjectApi, p, activeFile) && p->activeFile(nullptr, 0, &need) == CU_PROJECT_SHORT) {
+    std::string path(need, '\0');
+    if (p->activeFile(path.data(), need, &need) == CU_PROJECT_OK) path.resize(need - 1);
+}
+
+// Something kept in memory per open project, such as the time spent in it.
+uint64_t project = 0;
+if (CU_SVC_HAS_FN(CuProjectApi, p, key) && p->key(&project) == CU_PROJECT_OK) { /* perProject[project] */ }
+
+// A preview the user confirms later: keep `snap` and the path the user was shown with it.
+CuProjectSnapshot snap = { sizeof snap };
+const bool canCheck = CU_SVC_HAS_FN(CuProjectApi, p, snapshot) && CU_SVC_HAS_FN(CuProjectApi, p, matches);
+if (canCheck && p->snapshot(H, &snap) == CU_PROJECT_OK) { /* make the preview */ }
+// Right before the edit. CU_PROJECT_BUSY: ask again later. Anything else but OK: drop the preview.
+if (canCheck && p->matches(H, &snap, shownPath) == CU_PROJECT_OK) { /* same project, same file, not saved since */ }
+```
+
+- **The activation number is not a key of a project.** It goes up every time a project becomes active: opened, switched
+  to, reopened by File > Revert. A project that becomes active again has a new number, and the numbers start again with
+  Cubase. Compare two for equal or not equal only ("is this still what I read from"), never store one with data, and do
+  not count on steps of one. To tell projects apart use `key`; for data that belongs to a project use
+  [per-project data](#per-project-data-check-cu_host_has_fn).
+- **The key names an open project, not a file.** It stays the same when the project becomes active again and through its first
+  save, Save As, Save New Version, Back up Project (also when the backup is the active project from then on) and a rename of the
+  file outside Cubase, and no other project gets it while Cubase runs. It answers where `activeFile` says `CU_PROJECT_UNSAVED` or
+  `CU_PROJECT_UNAVAILABLE`, and while Cubase saves. A project that is closed and opened again is a new one to Cubase and gets a new
+  key. File > Revert does the same (Cubase opens the file again and closes the old project): handles and values read before it are
+  void, and a mod that counts per file finds the project again by `activeFile`. When the file cannot be opened, the old project
+  stays and keeps its key. Keys start again with Cubase: never store one. `CU_PROJECT_UNAVAILABLE`: Cubase would not tell the core
+  when the project ends, so no number would be safe; the project is closing and has already left Cubase's list; project reads are
+  off on this Cubase build; or Cubays is stopping. In the last two `activation` does not answer either. For "is this still the
+  project I read from" compare keys right before the change; whether it was away in between is what `activation` tells.
+- **The name is for display only.** A saved project has its file name without folder and extension; one that was never saved has
+  the name Cubase gave it, such as "Untitled1" (in Cubase's language). Two open projects can have the same name: tell them apart
+  by `key`. It changes with the first save, Save As and Save New Version without `CU_EVENT_PROJECT_CHANGED`, so ask when you show
+  it. A project opened from a file that is not of Cubase's own type, such as an auto save (`.bak`), keeps the extension, as in the
+  title. A file that is still being opened is not the active project yet and has only a bare "Untitled" in Cubase, so read the
+  name again at every `CU_EVENT_PROJECT_CHANGED` and do not keep it. `CU_PROJECT_BUSY` while Cubase saves and in the rest of
+  Back up Project, where Cubase can have the copy's name for a moment (a core that does not see Cubase's saves, because its hook is
+  not in force, can give that name there). `CU_PROJECT_UNAVAILABLE` when the name cannot be read, has no UTF-8 form or is longer
+  than 1023 characters, when project reads are off on this Cubase build, or when Cubays is stopping.
+- **During a switch.** The service asks Cubase at the call, so it can be ahead of the event, but it answers `OK` only for
+  the project that `CU_EVENT_PROJECT_CHANGED` announced last, or is about to: a callback that runs just before the event
+  (`CU_EMBED_CLOSED_PROJECT_CHANGED`) can already get `OK` for the new project. One switch can send that event twice,
+  first with no project active, then with the new one. The rule: read again at every `CU_EVENT_PROJECT_CHANGED`. `CU_PROJECT_NO_PROJECT` in it
+  means that the old project is no longer active, not that Cubase is empty: drop what you have and wait for the next
+  event. `CU_PROJECT_BUSY` means that the event is still to come (or Cubase is saving); until then `trackList` still has
+  the old project. With `OK` the number and the project are already right in the event; the new project's track list can
+  come later (`CU_EVENT_TRACKS_CHANGED`), and a path can still change without that event (first save, Save As). So ask for
+  the path when you need it instead of keeping it.
+- **`activeFile` proves nothing about the file.** It is the path Cubase has for the project. `CU_PROJECT_UNSAVED`: the
+  project was never saved, or Cubase names a new file for it that it has not written yet (for a moment in a Save As). A file renamed or deleted outside Cubase after the core saw it still gives `OK` here, and
+  `CU_PROJECT_FILE_GONE` from `snapshot` and `matches`, until another project becomes active; after a switch back the answer
+  is `CU_PROJECT_UNAVAILABLE` until the next save. A file that was gone before the core first looked reads as never saved. A
+  project opened from an auto save (`.bak`) has no project file: `CU_PROJECT_UNAVAILABLE`.
+- **New projects.** Cubase can plan a file name that another project already has. A file that is there, or turns up there, without
+  the core seeing this project write it (also for a moment while a new project is saved over a file) gives
+  `CU_PROJECT_UNAVAILABLE` from `activeFile`, `snapshot` and `matches`. **Limit:** when a new project already had the name and
+  the file was there as the core first saw it, it looks like one opened from that file, and all three can answer `OK`.
+- **Two open projects, one file.** Cubase allows Save As of one open project over the file of another. The file is then the
+  last writer's: the other project gets `CU_PROJECT_UNAVAILABLE` from all three until it is saved itself.
+- **Local drives.** For a project on a network drive `activeFile`, `snapshot` and `matches` answer `CU_PROJECT_UNAVAILABLE`:
+  asking such a drive could hold up Cubase. `activation`, `key` and `name` still work. A later version may answer there, so do
+  not take `OK` for "local". A local folder link that leads to a network folder is not recognised: `activeFile` answers, and the
+  core asks that folder for the file.
+- **What ends a snapshot (`CU_PROJECT_STALE`):** a save of the project (Save, Save As, Save New Version, also a failed one), a
+  project switch or Revert, a replaced or rewritten file, a change of the file's attributes, permissions or hard links, and
+  any save the core cannot place. Not: an auto save (`.bak`), Back up Project with "Keep Current Project Active" on (off, the
+  backup is the active project from then on), Save as Template and a save of another open project. While Cubase writes any of
+  them the answer is `CU_PROJECT_BUSY`, and the snapshot stays.
+- **`CU_PROJECT_UNAVAILABLE` from `snapshot` / `matches`:** no proof is possible. Also for a file system that gives no file
+  IDs, a file in a cloud folder such as OneDrive (it can be a reparse point), a path through a junction, a substituted
+  drive or a short name, a file with several hard links, and a core that does not see Cubase's saves (its hook is not in
+  force; so also in `CubaysModMain` while Cubase starts).
+  `activeFile` still answers there, with one exception: a project first saved while the core does not see saves gets
+  `CU_PROJECT_UNAVAILABLE` until it is opened again.
+- **Limits.** A snapshot is per mod and lives in memory for the session. A match holds for the moment of the call: check again
+  after you yield. It says which file is active, not that you may write it. A switch away and back that the core never
+  saw is not detected.
+
+### `cubays.exp.song` v1 (`cubays/service_song.h`, experimental)
+
+New in Cubays 1.3.0 (`minCubays` `1.3.0-pre.2`). The song as a whole: play and locate, tempo and time signature, an audio file onto a new track, a render to a file. UI-thread-only. Requires a trusted symbol map and every Cubase function it uses, checked one by one; returns `NULL` on any miss. Use `cuGetSongApi(H)`; the header has an example. Positions are quarter notes, as in `cubays.exp.arrange`, whose `posAt` functions turn bars and seconds into them and back.
+
+| Function | Answers |
+|---|---|
+| `transport(out)` | playing, recording, cycle; the project cursor and both locators |
+| `play(self)`, `stop(self)`, `locate(self, ppq)`, `setLocators(self, left, right)`, `setCycle(self, on)` | nothing of it is in the Edit History; refused while Cubase records |
+| `tempo(out)` | tempo and time signature at the start, whether the Tempo track is off, how many tempo events and signatures the song has and where the second one is |
+| `setTempo(self, bpm, title)`, `setSignature(self, num, den, title)` | one Edit History row, or a part of the one your `undoGroupBegin` has open. They change the one at the start of the song up to the next change, `nextTempoPpq` / `nextSignaturePpq` of `tempo`; later ones stay. Any other place: `cubays.exp.global`. When something they need is not found in this Cubase they answer `CU_SONG_FAILED`, the rest of the service works without it |
+| `importAudio(self, what, done, ctx, jobOut)` | a WAV or AIFF file onto a new audio track, or onto the one named in `track`; `done` gets the track. One Edit History row "Import <file name>". The project uses the file where it is. `tempo` says whether the clip follows the tempo (Follow Tempo, once Musical Mode) or keeps its own length; 0: as with an import by hand, where a file with an ACID chunk follows, many one-shots too |
+| `render(self, what, done, ctx, jobOut)` | a range of the whole mix or of chosen tracks to a new WAV file, at your path or in a folder of Cubays; `done` gets the file and what is in it |
+| `working(jobOut)` | whether an import or a render runs, of any mod |
+
+- `importAudio` and `render` only start the work; `done` is called once, later, on the UI thread. One at a time for all mods: `CU_SONG_BUSY` until then, for everything here that changes something. Neither can be part of an open `undoGroupBegin`.
+- A render is Cubase's own and blocks it with its progress window. The user can cancel it there: `CU_SONG_NOT_RENDERED`. When Cubase could not write the file it is `CU_SONG_FAILED` with Cubase's text; only where Cubase's exporter is not known the first stands for both, since Cubase does not tell them apart there. Solo buttons, locators, cycle and the project cursor are put back, also after a cancel or a failure; only when another project became active meanwhile (`CU_SONG_PROJECT_CHANGED`, no file) do the solo buttons of the one that was left stay as the render had set them. Playing is not started again. When Cubase dropped the render in that switch, it takes no more requests: `render` answers `CU_SONG_NEEDS_RESTART` until Cubase is started again. Tell the user to save and restart before importing or exporting by hand, Cubase's own export can crash then. To prevent it, Cubase's windows take no clicks and shortcuts (typing in a text field, a mod or a plug-in goes on) from shortly before a request until its progress window is there, for two seconds at the longest.
+- Any Solo in Cubase takes along every track whose mute automation is read, so a render of chosen tracks has those in it too: `otherTracks` and `others` of the result name them.
+- The file is that of the first output, with 24 bit and the rate of the project. Where Cubase's exporter is not known it is stereo with 44100 Hz and 16 bit, whatever the project's rate is. `sampleRate`, `channels` and `bits` of the result are read from the file.
+- To take an imported track back, use `trackDelete` of `cubays.exp.arrange`. The rendered file is yours to delete.
+
+### `cubays.exp.mixdown` v1 (`cubays/service_mixdown.h`, experimental)
+
+New in Cubays 1.3.0: Cubase's own *File > Export > Audio Mixdown* of several channels, without its window. One WAV file for each channel, all from the same start and of the same length. UI thread only. Use `cuGetMixdownApi(H)`: on an older core, or on a Cubase build whose export is not known, it returns `NULL`.
+
+| Function | Does |
+|---|---|
+| `start(self, &want, done, ctx, &job)` | takes the order and answers at once; `done` comes when all files are there, or when it did not work |
+| `why(self, buf, cap)` | why your last `start` was refused, with the name of the channel or file it is about |
+| `state(self, job, &state)` | whether it has begun, and how far it is, 0 to 1 |
+| `cancel(self, job)` | ends it; no file is left |
+
+```cpp
+#include <cubays/service_mixdown.h>
+
+static void exported(void*, const CuMixdownResult* r)
+{
+    if (r->status != CU_MIXDOWN_OK) { H->log(H, CU_LOG_WARN, "export: %d %s", r->status, r->textUtf8); return; }
+    for (int32_t i = 0; i < r->fileCount; ++i) H->log(H, CU_LOG_INFO, "%s, %lld samples", r->files[i].fileUtf8, r->files[i].frames);
+}
+static int exportStems(CuDeviceId drums, CuDeviceId bass)       // ids of cubays.exp.mixer
+{
+    const CuMixdownApi* mix = cuGetMixdownApi(H);
+    if (!mix) return CU_MIXDOWN_FAILED;
+    const CuMixdownChannel channels[2] = { { drums, NULL }, { bass, "Bass (dry)" } };
+    CuMixdownWant want = { sizeof want };
+    want.channels = channels;  want.channelCount = 2;
+    want.startPpq = 0;  want.endPpq = 128;                      // 32 bars of 4/4
+    want.bits = 24;  want.tailSeconds = 5;
+    want.folderUtf8 = "D:\\Songs\\My song\\Mixdown";
+    return mix->start(H, &want, exported, NULL, NULL);
+}
+```
+
+- **What it costs.** Cubase is busy with the export: it takes no input, playing stops, its own progress window with a *Cancel* button is shown. Timers and `postToUi` go on now and then, up to 2.5 s apart. In a project of 118 tracks one bar takes about 1.3 s and eight bars 2 to 2.5 s, for one channel as for five. `CU_MIXDOWN_COMPLETE` and `CU_MIXDOWN_COMPLETE_MASTER` go through the song once for each channel: about 1 s more for each.
+- **The second of quiet.** Some plug-ins let their sound ring out into the start of the file. Cubase sleeps for a second before and after each pass of an export against that. This service leaves the sleep out for its own exports and begins when nothing has played, rendered or exported for a second; mostly that is at once. `start` stops playing for it.
+- **Mute and solo** count: a channel that is muted, silenced by the solo of another one, or that goes to a muted output gives a silent file. Nothing is muted or soloed by the service.
+- **The end.** `tailSeconds` is added to the end for all files, so that they stay of one length, and the project plays on there: what comes after `endPpq` is heard in it. The tail may go past the end of the project.
+- **Files.** They are made in a folder of their own inside yours and moved to their places when all are complete. A file that is there already is never replaced without `CU_MIXDOWN_REPLACE`; with it, all of them are tried before the export begins, and one that is write-protected or open in another program gives `CU_MIXDOWN_LOCKED`. Cubase does not hold the files of its clips: a stem that lies in the project is replaced under it. Only the last part of the folder's path is made when it is missing.
+- **Channels without width.** Cubase waits forever, also from its own window, when it exports a channel that gives it no audio channels, for example one that goes to a group that has none itself. `start` answers `CU_MIXDOWN_NO_WIDTH` then, and `why` names the channel.
+- **Messages.** What Cubase would say in a window with only an *OK* button during the export is in `textUtf8`. A question still comes up.
+- **Nothing in the project changes**: no row in the Edit History, no solo or mute, not modified. The MixConsole History can get one row a session after `CU_MIXDOWN_COMPLETE`, when an output is not at 0 dB: Cubase sets that fader to 0 dB for the pass and back. The row says "from 0 dB to what it is", so Undo of it would set the output to 0 dB. The settings of Cubase's export window and its *Job Queue* stay as they are, and the files are not imported into the project.
+- One at a time for all mods, together with `importAudio` and `render` of `cubays.exp.song`: the others answer busy.
+
+### `cubays.exp.history` v1 (`cubays/service_history.h`, experimental)
+
+New in Cubays 1.3.0. Reads what the rows of Cubase's two histories say, for a mod that has to tell what changed since it last looked: `CU_HIST_MIXER` is the MixConsole History, `CU_HIST_EDIT` the project's Edit History. UI thread only. Requires a trusted symbol map, `cubays.exp.arrange`, `cubays.exp.mixer`, `cubays.exp.plugins` and every checked Cubase function it uses; `NULL` on any miss. Use `cuGetHistoryApi(H)`. Not yet tried in a running Cubase: rows about audio events and controllers, the F11 rack, the Control Room, an equalizer or strip section switched on or off, a hardware controller, values driven by a modulator.
+
+It changes nothing in the project: no call adds, changes or removes a row, sets a value, marks the project as changed, or keeps anything of Cubase after it returns. Cubase creates the MixConsole History of a project when it is first asked for, and the first call with `CU_HIST_MIXER` does the same where nothing asked before; it is empty then. It installs no hook.
+
+| Function | Answers |
+|---|---|
+| `point(which, out)` | where the history stands now; keep the `CuHistPoint` for `rows` |
+| `rows(which, since, out, cap)` | the rows, newest first: title and time as Cubase shows them, done or undone. With a point only what differs from it, each row flagged `CU_HIST_ROW_NEW`, `_CHANGED` (Cubase added to the row the point stands on), `_UNDONE` or `_REDONE`; `_BY_TIME` when that row is in the history no more and the clock had to decide |
+| `mixChanges(row, out, cap)` | the values a MixConsole row moved: channel, its track, device, which value, old and new as text and as 0..1. A row Cubase merged gives its true last value. Linked faders, an equalizer point or a preset are one row with several values, each under its own name, although the title names only the last. `CU_HIST_MIX_OTHER` for a plug-in loaded, moved or removed and for presets: title and channel only |
+| `editItems(row, out, cap)` | what an Edit History row was about: deleted, added, renamed (old and new name), moved (from which track to which), resized, changed; a track, part, audio event, note, controller, automation point or lane, with the part and track it is on. Notes and points that agree in the rest are one item with a count. 0: nothing the service can name |
+| `description(which, row, buf, cap)` | Cubase's own text about the row, the *Details* column; 0: Cubase says nothing |
+
+- **An old text can be empty.** Cubase itself sets a value for a moment to make its text; the service never does. Volume always has both texts; for others the old text comes from another row or from the plug-in, else only `oldNorm` says it.
+- **An empty name.** In a row with several values a name is `""` when its channel or plug-in is gone: the title is about another value then, so nothing is guessed.
+- **`CU_HIST_FAULT` is not "nothing changed".** The history could not be read; tell the user so instead of an empty list.
+- **Your own writes.** A row appears about 0.3 s after the last move, so take the point when your row is there, not right after the write. Call `keepApart` of `cubays.exp.mixer_history` right after a write, or a move of the user on the same value within 10 seconds ends up in your row.
+- **What no history has**: transport, mute and solo of a channel, the fader of a MIDI channel, an instrument that is loaded, values that follow automation, and what was undone and then overwritten by a new row. To learn of mute, solo and MIDI faders, keep their values from `cubays.exp.mixer` and compare; about 5 ms a value in a large project, so spread it over UI ticks.
+- **Instruments.** A knob or preset in an instrument's own window makes no row by Cubase: compare `statePrint` of `cubays.exp.plugins`. With the mod VST History it makes one, which reads like any other (a preset: one row, a change for each parameter). Parameters of insert effects are always there.
+- **Split, glue, track versions.** `editItems` answers 0; the title and `description` name the step, the parts and the track.
+- **Cost.** Reading the changes takes 1 to 3 ms a row, about 30 ms for a preset with 33 parameters: ask with a point, not for all rows. `editItems` and `description` of an Edit History row cost the same however long the history is: all rows are read again only after it changed.
+
+```cpp
+const CuHistoryApi* hi = cuGetHistoryApi(H);
+CuHistPoint then = { sizeof then };
+if (hi && hi->point(CU_HIST_EDIT, &then) == CU_HIST_OK) {
+    // ... later
+    CuHistRow rows[32];
+    rows[0].structSize = sizeof rows[0];
+    int n = hi->rows(CU_HIST_EDIT, &then, rows, 32);     // newest first
+    for (int i = 0; i < n && i < 32; ++i) {
+        CuHistEditItem item[8];
+        item[0].structSize = sizeof item[0];
+        int m = hi->editItems(rows[i].row, item, 8);     // CU_HIST_EDIT_DELETED, CU_HIST_OBJ_PART, "Verse" on "Keys"
+    }
+}
+```
+
+### `cubays.exp.color` v1 (`cubays/service_color.h`)
+
+Experimental UI-thread service (Cubays 1.2.0; requires a verified symbol map; `cuGetColorApi(host)` returns `NULL` otherwise):
+
+- **Active-project palette:** `paletteInfo`, `paletteGet`, `paletteFind` (`CU_COLOR_FIND_ARGB` / `CU_COLOR_FIND_NAME`), `paletteAppend` (refuses with `CU_COLOR_SETTINGS_LOCKED` when Settings colour-set page is unreachable), `paletteReplace` (one Edit History step), `paletteDelete` (atomic project remap + slot removal in one outermost History group; refuses when an undo group is already open or Settings is unreachable).
+- **Track colours (`CuTrack`):** `trackColorGet` (reads direct `'Colr'`, palette `'Farb'`, resolved colour, and track default via live track-walk validation), `tracksColorSet` (applies `CU_COLOR_MODE_DEFAULT` or bounds-checked `CU_COLOR_MODE_SLOT` in one History step; `CU_COLOR_MODE_DIRECT` returns `CU_COLOR_UNAVAILABLE` in v1).
+- **Standalone live preview:** `trackPreviewBegin`, `previewSet`, `previewFlush`, `previewEnd` (non-undoable direct `'Colr'` preview restored losslessly on end, mod disconnect, or shutdown; rejects popup preview tokens with `CU_COLOR_BAD_ARG`).
+- **Native HSV picker:** `pickerCreate`, `pickerCreateView`, `pickerFromSite`, `pickerRead`, `pickerWrite`, `pickerRelease` (core-owned window placeholder and deferred `ViewController` release).
+
+### `cubays.exp.color_popup` v1 (`cubays/service_color_popup.h`)
+
+Experimental UI-thread service (Cubays 1.2.0) for `ColorSelectorPopupPanel` extensions (Colorize, Track, Event, and Add Track popups; includes `<cubays/service_color.h>`):
+
+- **Lifecycle & facts:** `attach`, `detach`, `info`, `readTargetColor`, `selectColorAt`, `paletteGet`, `paletteFind`, `paletteAppend`.
+- **Actions & watchers:** `applySlot`, `deleteSlot` (enforces `settingsReachable`, `paletteMatchesActive`, and no open undo group; includes Add Track `-1` reset), `raiseMaxOnOpen`, `watch` / `unwatch` (events for colorIndex, Default and the popup going away; `info` tells which values `watch` follows), `hitTest`.
+- **Popup-scoped live preview:** `previewPreflight`, `previewBegin`, `previewSet`, `previewFlush`, `previewEnd`, `previewCheck` (`CU_COLOR_PREVIEW_CHECK_ACTIVE_PROJECT`, `_POPUP_ROOT`, `_SELECTION`). All active previews, watchers, and handles are torn down deterministically on mod unload, fault disconnect, or shutdown.
+
+### `cubays.exp.skin` v1 (`cubays/service_skin.h`)
+
+Experimental UI-thread service (Cubays 1.2.0) for native skin controllers and windows:
+
+- `valueSetActive` / `valueIsActive`: validates `CuController` against live core controllers and toggles `IValue::setActive` / `isActive` on `Value`, `IntValue`, `IntDefValue`, and `StringValue`.
+- `viewWindowHwnd`: returns the Win32 `HWND` (`void*`) of a live attached `CuView`'s `UPanel` / `UPopupWindow` window, or `NULL` (any other window class, unrealized, or off the UI thread).
+- `viewCloseWindow`: closes only exact `UPanel` or `UPopupWindow` windows (never Cubase's main project window).
+
+### `cubays.exp.image` v1 (`cubays/service_image.h`, experimental)
+
+New in Cubays 1.3.0: load a picture file and draw it into a canvas, still or frame by frame. UI thread only; needs no symbol map; uses nothing of Cubase. Use `cuGetImageApi(H)`: on an older core it returns `NULL`.
+
+| Function | Does |
+|---|---|
+| `load(self, utf8Path, shownW, shownH, &image)` | starts loading the file (a full path) and returns at once; reading and decoding run on a worker thread, one picture after the other in the order asked for. `shownW`, `shownH`: how large it will be shown at most (see *Shown size*), or 0, 0 |
+| `info(self, image, &info)` | loading, ready or failed; size in pixels, number of frames, how often to play them, the visible part; when failed an error code and one English sentence |
+| `frameMs(self, image, frame)` | how long a frame stays, in milliseconds; 0 for a still picture; `CU_IMAGE_BAD_ARG` for a frame it does not have |
+| `draw(self, canvas, image, frame, dst, opacity)` | inside `paint`: draws a frame stretched into `dst` (canvas DIPs), `opacity` 0 to 1; draws nothing while the picture is loading or when it failed. `CU_IMAGE_NOT_DRAWN`: the picture is fine, but the graphics card did not take it this time; draw it in the next paint again |
+| `release(self, image)` | the picture is gone, a load still running is given up. What a canvas shows stays on the screen until it is painted again: invalidate it |
+
+```cpp
+#include <cubays/service_image.h>
+
+static const CuImageApi* I;                      // I = cuGetImageApi(H) in CubaysModMain; may be NULL
+static CuImage figure, wave;                     // 0 = none; the core releases them when the mod goes
+
+static void start(void)
+{
+    if (!I) return;
+    I->load(H, "D:\\Pictures\\figure.png", 0, 0, &figure);   // a still picture
+    I->load(H, "D:\\Pictures\\wave.png", 0, 400, &wave);     // an animated PNG, played as a loop, never shown higher than 400 pixels
+}
+
+// The frame that is due at `ms` (any steadily growing clock).
+static uint32_t dueFrame(CuImage im, uint32_t frames, uint64_t ms)
+{
+    uint64_t total = 0;
+    for (uint32_t f = 0; f < frames; ++f) total += I->frameMs(H, im, f);
+    if (!total) return 0;                        // a still picture
+    ms %= total;
+    uint32_t f = 0;
+    while (ms >= (uint64_t)I->frameMs(H, im, f)) ms -= I->frameMs(H, im, f++);
+    return f;
+}
+
+// Puts what is visible of the picture at x, y, `height` high, whatever empty margins the file has.
+static void drawAt(CuCanvas c, CuImage im, float x, float y, float height)
+{
+    CuImageInfo i = { sizeof i };
+    if (!I || I->info(H, im, &i) != CU_IMAGE_OK) return;
+    if (i.state == CU_IMAGE_STATE_FAILED) {
+        CuRect line = { x, y, 300, 18 };
+        H->drawText(c, line, i.reason, CU_FONT_LABEL, H->styleColor(CU_COL_TEXT_DIM), CU_ALIGN_LEFT);
+    }
+    if (i.state != CU_IMAGE_STATE_READY || !i.visibleH) return;   // not ready, or nothing to see in it
+    const float k = height / i.visibleH;
+    CuRect dst = { x - i.visibleX * k, y - i.visibleY * k, i.width * k, i.height * k };   // the whole file, margins included
+    I->draw(H, c, im, dueFrame(im, i.frameCount, GetTickCount64()), dst, 1.f);
+}
+
+static void paint(void* user, CuCanvas c)
+{
+    drawAt(c, figure, 10, 10, 185);
+    drawAt(c, wave, 120, 10, 185);
+}
+
+static void timer(void* user, CuCanvas c) { H->canvasInvalidate(c); }   // runs as long as the canvas exists, hidden or not
+```
+
+- **Files.** The kind is read from the content, not from the name:
+
+  | Kind | Still | Moving | Transparency |
+  |---|---|---|---|
+  | PNG | every colour type and bit depth, interlaced too | animated PNG (APNG) | soft |
+  | GIF | yes | yes | on or off, no soft edge |
+  | WebP | lossy and lossless | yes | soft |
+  | JPEG | baseline and progressive, grey and CMYK too | no | none |
+
+  Everything else fails with `CU_IMAGE_ERR_KIND`. PNG and GIF are read by the core, JPEG by a decoder every Windows has. A JPEG is turned the way the camera noted (Exif orientation); `width`, `height` and everything else mean the turned picture. WebP needs the WebP decoder of Windows, which some installations of Windows 10 lack; then the picture fails with `CU_IMAGE_ERR_NO_CODEC` ("This Windows has no decoder for WebP pictures."), and the user can install *WebP Image Extensions* from the Microsoft Store. For a loop with soft edges use animated PNG. Colours are taken as sRGB; a colour profile in the file is not applied.
+- **Visible part.** `visibleX`, `visibleY`, `visibleW`, `visibleH` in `CuImageInfo`: the smallest rectangle that holds every pixel with an opacity of at least 24 of 255, over all frames together, in the pixels of the file (`width` x `height`). An opaque picture: all of it. A picture with nothing visible: 0, 0, 0, 0. `draw` always takes the rectangle of the whole file; the example shows how to place a picture by its visible part.
+- **Shown size.** With `shownW`, `shownH` in `load` the mod says how large the visible part will be shown at most, in pixels of the screen (one canvas unit is 1.5 of them on a monitor set to 150 %); it fits into both, 0 is no limit that way. When the file is larger than 1.5 times that, the core keeps only what is needed: the empty margins are left out, and the rest is kept at 1.5 times the shown size, which looks like the full size on the screen. A smaller file is kept as it is, margins included. Long loops fit into the limits that way, and `width`, `height`, the visible part, `draw` and everything else stay the same. Drawn larger than said it is only softer; load it again to change the size. An animation that has to be made smaller is read twice (its visible part is known only at the end), so it takes about twice as long. 0, 0 keeps every pixel.
+- **Frames** come out complete: what a frame adds to, replaces in or takes from the one before is worked out already, so any frame can be drawn at any time. The core starts no clock: the mod decides which frame is due. A duration under 11 ms counts as 100 ms, as in browsers. `plays` in `CuImageInfo` says how often the file wants to be played, 0 for ever; it is only information, the example plays for ever.
+- **Damaged files** fail with `CU_IMAGE_ERR_DAMAGED`, and there is no half picture: cut off, too few pixels or frames, a block that contradicts itself. Only PNG has checksums, so only there every damage is found. In a GIF, WebP or JPEG a wrong byte among the pixels can go unnoticed and shows as wrong pixels. A JPEG counts as cut off when its end mark is missing.
+- **Files that are not quite right** but that browsers show are shown too: a GIF without its end mark after the last whole frame, with stray bytes between its blocks, or with frames that reach past the picture (clipped); a colour number that is not in the palette (clear in a GIF, black in a PNG); more pixel data than the size needs.
+- **Limits.** Over one of them the picture fails with `CU_IMAGE_ERR_TOO_LARGE`, or `CU_IMAGE_ERR_MOD_MEMORY` for the memory of all pictures of a mod:
+
+  | | Limit |
+  |---|---|
+  | file | 128 MB |
+  | width, height | 8192 pixels each |
+  | frames | 1000 |
+  | width x height x frames | 750 million pixels: 375 frames of 1000 x 2000 |
+  | parts (chunks) of a WebP | 64 beside its frames, 16 in each frame |
+  | data before the pixels of a still WebP (colour profile and the like) | 1 MB |
+  | memory of one picture | 512 MB |
+  | memory of all pictures of a mod | 1024 MB |
+  | pictures a mod holds at once | 256 (`load` answers `CU_IMAGE_LIMIT`) |
+
+  A picture is kept unpacked with smaller copies of itself, about width x height x 5.3 bytes per frame: 18 MB for a still picture of 1200 x 3000. While it loads it needs more, counted here in canvases: 4 bytes per pixel of the file. A GIF or a moving PNG takes three; a still picture loaded with a shown size one. A WebP takes what the decoder of Windows needs, and one canvas more when it is loaded with a shown size: a moving one two canvases, or three when it has frames that are lossless or have transparency; a still one two, or about one when it is lossy without transparency; each of them also the size of the file, and twice the size of its EXIF and XMP. A JPEG that is progressive, or that stores its colours one after the other, takes 3 to 6 bytes per pixel more. So 512 MB hold a loop of 1000 x 2000 with 48 frames, and with a shown height of 700 one with 174 frames, or more when it has empty margins; a moving WebP a few frames less, by the size of its file (10 MB: 47 and 168). A still WebP with transparency fits up to about 6200 x 6200, with a shown size 6500 x 6500. The file itself (while it loads) counts only towards the memory of all pictures of the mod, and a picture you release no longer counts as soon as the next one asks for memory. Not counted: small buffers of less than about 50 MB in all (a lossless WebP can be made on purpose to need far more in the decoder of Windows), and the copies on the graphics card (what the last paint drew, and up to 32 MB more in each canvas).
+
+  The limit on the pixels of all frames keeps a load short: every frame costs the time of the whole picture, even when it changes one pixel. A JPEG that is stored in several passes counts once for each pass, a GIF frame that is larger than the picture with its own size, and a moving PNG with 16 bit twice. The slowest files that are let through take about a minute, a normal loop of 150 frames of 1000 x 2000 about 5 to 10 seconds. The core loads one picture after the other: load what is needed first, first.
+- **Sizes.** Draw at any size: the core takes the smaller copy that fits (a smaller one still when the graphics card does not take that large a picture), so a picture 3000 pixels high looks smooth at 110 as well as at full size. Larger than its own size it gets soft.
+- **Lifetime.** A picture belongs to the mod that loaded it and can be drawn in any number of its canvases. It is gone after `release`, and when the mod is unloaded, reloaded or stopped after a fault: load it again in `CubaysModMain`. A handle that is released, or another mod's, answers `CU_IMAGE_STALE`; handles are not used twice. The file is closed again once it is read, it may be moved or deleted while the picture is shown.
+- The core never calls the mod about a picture: ask `info` in `paint` or in the canvas `timer`.
+
+### `cubays.exp.backdrop` v1 (`cubays/service_backdrop.h`, experimental)
+
+New in Cubays 1.3.0: a picture of `cubays.exp.image` behind the events of the Project window and the notes of the Key Editor, above their background and grid. UI thread only. Use `cuGetBackdropApi(H)`: on an older core, or on a Cubase build without a trusted symbol map, it returns `NULL`.
+
+| Function | Does |
+|---|---|
+| `show(self, &desc, &backdrop)` | shows a picture; a later one stands in front of an earlier one. A mod may have 8 (`CU_BACKDROP_MAX`), then `CU_BACKDROP_LIMIT` |
+| `update(self, backdrop, &desc)` | changes everything about it: picture, place, size, opacity, kinds of view. Cheap enough for every step of a slider |
+| `remove(self, backdrop)` | it is gone |
+
+```cpp
+#include <cubays/service_backdrop.h>
+
+static CuBackdrop fig;                           // 0 = none; the core removes it when the mod goes
+
+static void showFigure(CuImage pic)              // of CuImageApi::load, it may still be loading
+{
+    const CuBackdropApi* bd = cuGetBackdropApi(H);
+    if (!CU_SVC_HAS_FN(CuBackdropApi, bd, show)) return;
+    CuBackdropDesc d = { sizeof d };
+    d.views = CU_BACKDROP_ARRANGE | CU_BACKDROP_KEY_EDITOR;
+    d.image = pic;
+    d.height = 0.8f;                             // of the height of the visible area
+    d.right = d.bottom = 0;                      // in the lower right corner
+    d.opacity = 0.5f;
+    const int rc = bd->show(H, &d, &fig);
+    if (rc != CU_BACKDROP_OK) H->log(H, CU_LOG_WARN, "no figure: %d", rc);
+}
+```
+
+- **Place and size** are shares of what is visible of the arrange area or the note display, and mean the visible part of the picture (`visibleX` ... in `CuImageInfo`), so empty margins of a file do not count. `height` is its height; it is made smaller where it would be wider than the area. `right` 0 is the right edge, 1 the left edge; `bottom` 0 is the bottom, 1 the top: the picture is always whole.
+- **It stands still** while the content scrolls, zooms or plays, and follows the corner when the area changes its size. While the size changes the picture is stretched for a moment and then made anew. At a fractional scale of the monitor it stands on one and the same screen pixel too. It never takes the mouse.
+- **Where it is not shown:** in the overview strip above the notes, in the In-Place Editor, in the other MIDI editors, and in an area less than 100 pixels high or wide. A divided track list is two areas, each with a picture of its own.
+- **The picture.** It appears once it is loaded; one that failed shows nothing, `CuImageApi::info` says why. Load it with the size of the screen as its shown size: the core keeps its pixels as long as the mod does. Released, it is gone from the screen too. Of a moving picture the first frame is shown.
+- **What it costs.** Nothing is hooked before the first backdrop with a kind of view is shown. Drawing the picture is almost free; but each scroll step makes Cubase paint the events in its rectangle again, so a large picture in a dense arrangement slows scrolling down.
+- When a call into Cubase fails, every backdrop is gone for the rest of the session, the log says so, and every function answers `CU_BACKDROP_UNAVAILABLE`.
+
+### `cubays.exp.marks` v1 (`cubays/service_marks.h`, experimental)
+
+New in Cubays 1.3.0: a thin frame around events and around rows of the Track List in the Project window, for what a mod wants the user to see at a glance. UI thread only. Use `cuGetMarksApi(H)`: on an older core, or on a Cubase build without a trusted symbol map, it returns `NULL`. `events` or `tracks` alone can be `NULL`.
+
+| Function | Does |
+|---|---|
+| `events(self, ids, count, change)` | which events have a frame: MIDI parts by their id of `cubays.exp.arrange`, audio events and audio parts by that of `cubays.exp.audio`, all of these and pattern events by that of `onTrack`. Answers how many of the ids name an event now |
+| `tracks(self, tracks, count, change)` | which tracks have one, by the handles of `trackList` |
+| `colors(self, events, tracks)` | the two colours of all frames of this mod, `0xAARRGGBB`; `AA` is how much a frame covers, 0 draws none. Until then `CU_MARKS_EVENT_COLOR` and `CU_MARKS_TRACK_COLOR` |
+| `onTrack(track, out, cap)` | the ids of all that lies on a track in its active version and can have a frame, pattern events among them. Answers how many there are |
+
+`change` is `CU_MARKS_REPLACE` (these and no others; with count 0: none any more), `CU_MARKS_ADD` or `CU_MARKS_REMOVE`.
+
+```cpp
+#include <cubays/service_marks.h>
+
+static void markWhatWasDone(const CuArrPartId* parts, int count, CuTrack track)
+{
+    const CuMarksApi* m = cuGetMarksApi(H);
+    if (CU_SVC_HAS_FN(CuMarksApi, m, events)) m->events(H, parts, count, CU_MARKS_ADD);
+    if (CU_SVC_HAS_FN(CuMarksApi, m, tracks)) m->tracks(H, &track, 1, CU_MARKS_ADD);
+}
+```
+
+- **Only on the screen.** The colours of tracks and events stay as they are; nothing is saved in the project, marks it as changed or stands in one of Cubase's histories.
+- **It goes along by itself** when the content scrolls or zooms, when folders open and close, when a track gets another height and when an event is moved or resized, in both parts of a divided Track List. What is hidden or out of sight shows no frame anywhere else.
+- **An id that has ended draws nothing**, and so does the handle of a deleted track; the marks keep nothing alive. When an undo or redo brings the same event or track back, it has its frame again. What Cubase makes anew (the two halves of a cut, a copy, an event of another track version) is another event with another id: mark that one.
+- **One project.** Ids end when another project becomes active, and the frames with them. Mark again when the project is back (`CU_EVENT_PROJECT_CHANGED`).
+- **Where the frame is.** Around an event along its edge, over what Cubase has drawn; two screen pixels wide at 150 %, thinner on an event that is only a few pixels wide. In the Track List around the row between its colour band and its level meter; on a selected track, whose row is light, it is drawn darker and stronger. Rows of automation and of lanes have none.
+- **Several mods.** Each has its own marks and colours. Of two mods that mark the same event the first one's frame is drawn. A mod's marks go when it is unloaded, reloaded or stopped after a fault.
+- **What it costs.** Nothing is hooked before the first mark. Then one comparison for every event that is drawn while nothing is marked. Every call that changes something has the event displays, or the rows that changed, drawn once more: hand over all ids in one call. A frame costs about 0.03 ms whenever its event is drawn, half of what Cubase needs for a small part.
+- When a call into Cubase fails, the frames of that kind are gone for the rest of the session, the log says so, and the function answers `CU_MARKS_UNAVAILABLE`.
+
+### `cubays.exp.popup` v1 (`cubays/service_popup.h`, experimental)
+
+New in Cubays 1.3.0: a small canvas over one of Cubase's views that never takes the keyboard focus, for controls the user turns while Cubase goes on around them. UI thread only. Use `cuGetPopupApi(H)`: on an older core, or on a Cubase build without a trusted symbol map, it returns `NULL`.
+
+| Function | Does |
+|---|---|
+| `open(self, &desc, &canvas)` | opens one of your canvas class: over which view, where, which keys it takes |
+| `place(self, canvas, view, &rect)` | moves or resizes it; an empty rect takes it off the screen until the next call |
+| `close(self, canvas)` | closes it, also from its own callbacks |
+| `space(view, &shown, &window)` | the part of a view that is on the screen, and the whole window it is in |
+
+```cpp
+#include <cubays/service_popup.h>
+
+static CuCanvas g_popup = nullptr;
+
+static void openOver(CuView view, CuRect where)              // `where` in the coordinates of the view
+{
+    static const uint32_t keys[] = { VK_ESCAPE, VK_RETURN };
+    const CuPopupApi* p = cuGetPopupApi(H);
+    CuPopupDesc d = { sizeof d };
+    d.canvas = &g_class;                                     // its `destroyed` sets g_popup to nullptr
+    d.view = view;
+    d.rect = where;
+    d.keys = keys;
+    d.keyCount = 2;
+    if (p) p->open(H, &d, &g_popup);
+}
+```
+
+- **No focus.** Neither opening it nor a click into it changes where the keyboard goes, and no window of Cubase is deactivated. So a text field of yours does not work in it.
+- **Its keys.** Only the ones you name, without Ctrl, Alt or Shift, while the popup is on the screen and the focus is in the window it stands over. A text field, a menu, a list or a dialog that is open keeps its keys. Keys of the numeric keypad are never taken: Cubase has its transport there. The class gets a press through `key`, with `down` 1, a moment later; what it answers does not matter, for Cubase never sees that press, its repeats or its release, also when the popup closes in between.
+- **Its place.** Coordinates are those of the view, so a view that scrolls or zooms needs a new `place`: call it from the canvas's `timer`; it does nothing when nothing changed. The size is in the units of the canvas. The popup is kept on the monitor. `shown` of `space` is empty while the view is not on the screen, for example behind another tab: hide the popup then.
+- **The view is yours to watch.** The core only knows its window. Pass no view that is gone, and close the popup when it goes.
+- **A menu** is a second popup with `CU_POPUP_CLOSE_ON_PRESS`: a mouse button pressed anywhere else in Cubase closes it, and still does there what it does. Of two popups that name the same key the newer one gets it.
+- **Opened by a key command**, which works in every window of Cubase, give it `CU_POPUP_FOCUS_WINDOW`: the window of `view` becomes the active one, or the popup's keys would stay with the window the command was pressed in.
+- **When it ends.** With `close`, with the window, with your mod (unloaded, reloaded, stopped after a fault) and at shutdown; the class hears `destroyed`. No key stays taken after that.
+
+### `cubays.exp.commands` v1 (`cubays/service_commands.h`, experimental)
+
+New in Cubays 1.3.0: Cubase's own commands, the ones of *Edit > Key Commands*, and the macros the user has made there. UI thread only. Use `cuGetCommandsApi(H)`: on an older core, or on a Cubase build without a trusted symbol map, it returns `NULL`. For key commands of your own mod see [Key commands](#key-commands).
+
+| Function | Does |
+|---|---|
+| `list(fn, ctx)` | gives `fn` every command: category and name in English, both in Cubase's language, its keys, and whether it is a macro. Answers how many it gave |
+| `macroSteps(category, name, fn, ctx)` | the same for the commands of a macro, in their order |
+| `canRun(category, name)` | whether Cubase would take it now, 1 or 0; for a macro Cubase asks its first command |
+| `run(self, category, name, firstRowMs, &run)` | runs it, as its key does; `firstRowMs` is 0, or how long its first row may take to come |
+| `runState(self, run, &state)` | what became of it, and the title of a window that has opened meanwhile |
+| `runRows(self, run, rows, cap)` | the rows it made in the Edit History, by the numbers of `cubays.exp.arrange` |
+| `frontWindow(title, cap)` | the title of the window that is in front in Cubase, where a command goes |
+
+```cpp
+#include <cubays/service_commands.h>
+
+static uint64_t g_run = 0;
+
+static void duplicate()
+{
+    const CuCommandsApi* c = cuGetCommandsApi(H);
+    if (c && c->run(H, "Edit", "Duplicate", 0, &g_run) != CU_CMD_OK) g_run = 0;     // CU_CMD_BUSY: try again later
+}
+static void later()                                          // from a timer, until it is over
+{
+    const CuCommandsApi* c = cuGetCommandsApi(H);
+    CuCmdRun r = { sizeof r };
+    if (!g_run || c->runState(H, g_run, &r) != CU_CMD_OK || r.state != CU_CMD_RUN_OVER) return;
+    H->log(H, CU_LOG_INFO, "answer %d, %d row(s)", r.answer, r.rows);
+    g_run = 0;
+}
+```
+
+- **Names.** Category and name are those of `Key Commands.xml`; they are the same in every language of Cubase, but a later Cubase can have others: look a command up in `list`. The names of macros and of the user's presets are his own.
+- **It does not run in the call.** `run` only takes the order; the command begins at Cubase's next turn. When it opens a dialog, Cubase stays in it until the user has closed that: `state` is `CU_CMD_RUN_INSIDE` then, timers and `postToUi` go on, and other runs answer `CU_CMD_BUSY`. One run at a time, for all mods together.
+- **When it is over.** Cubase has given it back, no dialog is open, and for 0.3 s no new row has come into the Edit History. Ask `runState` until then: rows count as made by the command only while you ask. The offline processes (category `Process`) compute first and make their row afterwards, minutes later with much audio: give `firstRowMs` for those, and the run stays open until the row has come or the time is over.
+- **What it works on** is Cubase's business: the selection, and the window or editor that is in front in Cubase. `CU_CMD_ANSWER_NOBODY` and `CU_CMD_ANSWER_REFUSED` say that nothing was done; `frontWindow` says which window it was.
+- **Undo.** `rowsUndo` of `cubays.exp.arrange` takes the rows of `runRows` like your own. What a command changes in the mixer is in the MixConsole History (`cubays.exp.history`); many commands leave no row at all.
+- **Nothing is held back.** Some commands save or close the project, start a recording or end Cubase. Decide which ones your mod may run.
+
 ## Internals (layer 3)
 
 ```cpp
@@ -1860,7 +3074,8 @@ A file with no `"build"`, or for the same build (`16.0.10.208` for `16.0.10`), o
 - `hook(self, target, detour, &original)` puts a chained inline hook on the code at `target`; `original` receives the
   function to call down to. It returns `0`, or `-1` when the core could not install it (for example after shutdown has
   started). `hookSymbol(self, symbol, detour, &original)` does the same for a symbol of the map and also returns `-2` when
-  the symbol is unresolved (logged).
+  the symbol is unresolved (logged). The hook is active when the call returns, except during `CubaysModMain`: there the
+  mod's hooks become active together (see *Start order and a failed start* under [Native entry points](#native-entry-points)).
 - `loaderApi(self, version)` serves the loader's own settings UI module and is `NULL` for mods.
 
 ### Header-only helpers (`cubays/internals.hpp`)
@@ -1908,60 +3123,36 @@ if (h > 0) {
   patch is reverted back to its original bytes automatically when the mod unloads or Cubase exits.
   Installing an inline hook over an already-patched range is also refused.
 - At Cubase exit, `CubaysCoreStop` runs before Cubase finishes tearing down its audio engine threads
-  and remaining subsystems. The core reverts all byte patches, disables core hooks and every mod
+  and remaining subsystems. The core reverts all byte patches (one pass; one that cannot be reverted stays in and is logged), disables core hooks and every mod
   hook that did not opt in, and leaves MinHook trampolines allocated until OS process exit (preventing
   in-flight threads from jumping into freed memory). A mod whose detours must keep protecting modified
   Cubase data structures until final process teardown can opt in by setting `"keepHooksOnExit": true`
   in `mod.json`; its hooks remain enabled after `CubaysModExit`, and its detours must avoid logging or
   calling retired host services once `CubaysModExit` has run. Only hooks are kept: the mod's code patches
   (`patchCode` / `patchSymbol`) are still reverted at exit, so a detour that stays enabled must keep working
-  against stock bytes. At exit the core may also rewrite a kept hook's registered `original` variable (to skip non-kept hooks below it on the same function), so a kept detour must always call down through that same variable, never a copy of its value. After shutdown the core refuses every new hook install and every new `patchCode` / `patchSymbol` (`CU_PATCH_ERR_FAILED`).
+  against stock bytes. The other way round, a patch that only works together with one of the mod's hooks needs
+  `keepHooksOnExit`, because a patch that could not be reverted would stay in without the hook. At exit the core may also rewrite a kept hook's registered `original` variable (to skip non-kept hooks below it on the same function), so a kept detour must always call down through that same variable, never a copy of its value. After shutdown the core refuses every new hook install and every new `patchCode` / `patchSymbol` (`CU_PATCH_ERR_FAILED`).
 
-### Services (service tables)
+### `cubays.internals` v1 (`cubays/service_internals.h`, every function any thread)
 
-New Cubase functions for mods come as core services (Cubays 1.0.0): named function tables, one per category, each with
-its own version and its own header in `cubays/`. One `CuHost` slot serves every category, and a category grows without
-touching `CuHost`. Check `CU_HOST_HAS_FN(H, service)` before using it; on an older core the typed getter returns `NULL`.
+The checks a mod with its own internals makes before it resolves anything. The trust check has four outcomes, and each
+function is guarded on its own (the typed getter proves only the 16-byte header):
 
 ```cpp
 #include <cubays/service_internals.h>
 
 const CuInternalsApi* in = cuGetInternalsApi(H);   // in CubaysModMain; NULL on a core before 1.0.0
-if (CU_SVC_HAS_FN(CuInternalsApi, in, symbolsTrusted) && !in->symbolsTrusted())
-    H->log(H, CU_LOG_WARN, "offsets not trusted: %s", in->trustNote());
+if (!in || !CU_SVC_HAS_FN(CuInternalsApi, in, symbolsTrusted)) {   // no service, or no trust check in it: refuse
+    H->log(H, CU_LOG_ERROR, "no trust check on this core: no internals used");
+    return 1;                                       // after the mod's teardown, as on any failed start
+}
+if (!in->symbolsTrusted()) {                        // not trusted: refuse, with the reason when there is one
+    H->log(H, CU_LOG_ERROR, "offsets not trusted: %s",
+           CU_SVC_HAS_FN(CuInternalsApi, in, trustNote) ? in->trustNote() : "no reason given");
+    return 1;
+}
+// trusted: resolve every entry of the mod's own table next
 ```
-
-- `service(self, name, abiVersion)` returns the table of the service `name` for exactly that ABI version, or `NULL`:
-  `self` is not your live table, you are not on the UI thread, Cubays is shutting down (from the start of Cubase's
-  exit, also during `CubaysModExit`), the name or that version is unknown, or the service is not available on this
-  Cubase build (symbols missing, symbol map not trusted, a failed check). A service starts on its first request and is
-  tried once per session: when it is not available, every later request answers `NULL` too (logged once per mod).
-  Use the typed getter of the service's header (`cuGet<Category>Api`) instead of calling `service` yourself.
-- A table lives until Cubase exits and never changes once returned: keep the pointer, also across your own
-  `CubaysModExit`. Every table starts with the same 16 bytes (`abiVersion`, `structSize`, `flags`, `reserved`), then
-  only function pointers. Guard every call with `CU_SVC_HAS_FN(Type, table, function)`: a function a newer header has
-  but the running core lacks lies past `structSize`, one not available on this Cubase build is `NULL`.
-- Versions: within one `abiVersion` functions are only ever appended (never reordered, removed or retyped). A breaking
-  change is a new `abiVersion`, served beside the old one, so a built mod keeps working.
-- Struct sizes: a struct you pass to a service or get back from one starts with `structSize`: set it to `sizeof` of the
-  struct you were built with. The core reads or writes only the part inside both that size and its own struct, so a
-  struct can grow at its end in a later 1.x release without breaking a built mod (a field your struct lacks reads as
-  zero). In a struct the core fills, a field the running core does not know keeps what you put there (start from
-  `{0}`), and `structSize` is not changed. A size below the first version's, and 0, is refused (`readState` skips such a
-  `metaOut` and still reads the state). A struct the core passes to a callback carries its
-  `structSize` too: check it before you read a field added after 1.2.0 (there is none yet). Plain values of fixed layout
-  (`CuPluginListEntry`, `CuMixerValueKey`) have none. The service headers pin the size and every field offset of each
-  struct with `CU_SERVICE_LAYOUT_CHECK`.
-- Names: `cubays.<category>` (stable) and `cubays.exp.<category>` (experimental, may change before it graduates) are
-  the core's; a fork of the core that adds its own uses `<vendor>.<category>`. Names are `[a-z0-9._-]`, at most 64.
-- Experimental services: within one `abiVersion` functions are still only appended, and a breaking change is a new
-  `abiVersion`; unlike stable `cubays.*`, the core may stop serving an old `abiVersion` of `cubays.exp.*`, so an old
-  mod gets `NULL` and stays inactive instead of crashing.
-- Threads: request on the UI thread. A service's functions are UI thread only unless its header marks them "any thread".
-- A mod that uses services but installs no hooks itself still hot-reloads: whatever it registered with a service is
-  dropped by the core before its DLL is unloaded.
-
-#### `cubays.internals` v1 (`cubays/service_internals.h`, every function any thread)
 
 | Function | Answers |
 |---|---|
@@ -1971,69 +3162,10 @@ if (CU_SVC_HAS_FN(CuInternalsApi, in, symbolsTrusted) && !in->symbolsTrusted())
 | `vtableSlotCount(vtable, maxSlots)` | how many leading entries of a Cubase vtable (in the image's read-only data) point into Cubase code, at most `maxSlots` (0 = 1024); 0 for anything else |
 | `vtableSlot(object, slot, &fn)` | 1 and the function when `object`'s vtable is a Cubase one and every entry up to `slot` is Cubase code |
 | `safeCopy(src, dst, size)` | 1 when all bytes were copied, 0 when reading or writing faulted (no crash) |
+| `enableHooks(self)` | Cubays 1.3.0: makes the hooks `CubaysModMain` has installed so far active now, in one freeze: 0 when all the mod's hooks are active (also with none waiting, or outside a start), -1 when they could not be enabled: none of those waiting is active, and the start counts as failed |
 
 Header-only helpers that need no core (`vcall`, `isTypeOf`, FString reads) are in
 [`cubays/internals.hpp`](#header-only-helpers-cubaysinternalshpp).
-
-#### `cubays.exp.plugins` v1 (`cubays/service_plugins.h`, experimental)
-
-New in Cubays 1.2.0 (`NULL` on a 1.0.0 core). UI-thread-only (except `inSynthSetFx`, any thread). Requires a trusted symbol map and all plug-in symbols/vtables/hooks; returns `NULL` on any miss. Use `cuGetPluginsApi(H)`.
-
-| Function | Answers |
-|---|---|
-| `exists(id)` | 1 if `id` resolves to a live Cubase device node |
-| `describe(id, out)` | fills `kind` (track instrument, F11 rack instrument regardless of output state, insert, or none), `editorOpen` (`"ActionFlags"` bit 2), `rackOutputActive`, and `classId` |
-| `list(filterFlags, out, cap)` | count-or-fill enumeration matching `CU_PLIST_TRACK_INSTRUMENTS`, `CU_PLIST_RACK_INSTRUMENTS` (bound), `CU_PLIST_UNBOUND_RACK` (unbound, standalone or OR'd), and `CU_PLIST_OPEN_INSERTS` |
-| `editorOpen(id)` | 1 if `"ActionFlags"` bit 2 is set (windowized plug-in window; distinct from `insertEditorShown`) |
-| `deviceIdOfInsert(ins)` | maps a live `CuInsert` handle to its `CuDeviceId` |
-| `paramTagBase()` | Cubase's VST3 parameter tag base (`0x1069` on 16.0.5; the built-in map for 16.0.10.208 holds the same value, not yet probed) |
-| `inSynthSetFx()` | 1 iff the calling thread is inside `ASynthSlot::setFx` (any thread) |
-| `readState(id, maxBytes, onState, user, metaOut)` | reads component + controller state + preset name synchronously into `onState` |
-| `writeState(id, state, onRestoredParam, paramUser, msOut)` | restores component + controller state + preset name, resyncs Cubase, and reports restored params |
-| `pickAutomatableParam(id, fromEnd, out)` | finds the first or last automatable, non-readonly VST3 parameter (`tag`, `normalized`, `titleUtf8`: 512 bytes, holds any VST3 parameter title) |
-| `subscribeEvents(self, cbs, user)` / `unsubscribeEvents(self, token)` | UI-thread `onRestartComponent`, `onLoadPresetBegin`, `onLoadPresetEnd` notifications |
-
-#### `cubays.exp.mixer_history` v1 (`cubays/service_mixer_history.h`, experimental)
-
-New in Cubays 1.2.0 (`NULL` on a 1.0.0 core). UI-thread-only. Requires a trusted symbol map and all MixConsole History symbols/vtables/hooks; returns `NULL` on any miss. Use `cuGetMixerHistoryApi(H)`.
-
-| Function | Answers |
-|---|---|
-| `subscribe(self, cbs, user)` / `unsubscribe(self, token)` | UI-thread `onGate` (`CU_MH_DENY > CU_MH_ALLOW > CU_MH_PASS`), `onChangeBound`, `onCommitIdlePre`, `onCommitIdlePost`, `onUndoRedo`, `onChangeFreed`, `onFormatName`; `CU_MH_FLAG_FIXUP_CHANNEL_BIND` makes the core repair how Cubase binds an entry to its device before `onChangeBound`: an entry that Cubase binds to a channel again (Delete Track, then Project Undo) keeps the device it was recorded for, and an entry of an F11 rack instrument, which Cubase leaves without a channel, gets the instrument's active output channel |
-| `hostClockSec(outSec)` / `trackerState(out)` | reads Cubase's transport clock and active tracker `ProjectData` snapshot |
-| `readGateValueNormalized(ctx, outNorm)` | lazily reads the gated parameter's normalized float inside `onGate` |
-| `changeInfo(change, out)` | reads plain fields of a live opaque `CuMixerChangeId` (ABA-safe) |
-| `resetMergeWindow()` | clears Cubase's merge window timestamp on the active project |
-| `listPendingKeys`, `listStagedKeys`, `probeKey`, `erasePendingKey`, `eraseStagedKey`, `flushStaged` | queue inspection and pruning helpers valid inside `onCommitIdlePre` (`probeKey` fills a `CuMixerKeyStatus`: set its `structSize` first) |
-| `pushValueCarrier(devId, paramTag, paramValue, anchorTitleUtf8, suffixUtf8, titleOutUtf8, titleOutCap, diagOut)` | adds an entry to the MixConsole History that carries no value change: it names parameter `paramTag` of plug-in `devId` and stores `paramValue` as both its Undo and Redo value, so Undo / Redo of it changes nothing and exists to be noticed in `onUndoRedo`. The title is `<device> / <suffixUtf8>`: the device part is Cubase's own title for the entry with the parameter part cut off (`anchorTitleUtf8` is the parameter's title, to find where that part starts). Returns the entry's change id (the id the callbacks report; the History owns the entry, nothing to release) or 0, with `*diagOut` saying why (a `CuCarrierDiag`); the final title is copied to `titleOutUtf8` as UTF-8, cut at a code point boundary to `titleOutCap` bytes |
-| `retitleChange(change, suffixUtf8)` | renames a live entry to `<device> / <suffixUtf8>` (the device part is what its title has before the first ` / `) |
-
-`CuCarrierDiag` says why `pushValueCarrier` returned 0. `CU_CAR_OK`: it was not tried (not called on the UI thread, Cubays shutting down, `devId` 0 or `suffixUtf8` NULL). While building the entry: `CU_CAR_NO_SERVICE` and `CU_CAR_ALLOC_FAILED` (nothing was built), `CU_CAR_NO_CHANNEL` (the entry could not be bound to an output channel), `CU_CAR_FAULT_CONSTRUCT`. While adding it to the History: `CU_CAR_EMPTY_ACTION` (the entry held no change, or Cubase dropped it at once), `CU_CAR_NO_CHANNEL_AT_COMMIT` (the entry had lost its channel since building), `CU_CAR_FAULT_COMMIT`. After `CU_CAR_NO_CHANNEL`, `CU_CAR_FAULT_CONSTRUCT` and `CU_CAR_FAULT_COMMIT` Cubase objects may be left half built: do not call it again in this session. After the others no entry is left and a later call may succeed.
-
-#### `cubays.exp.color` v1 (`cubays/service_color.h`)
-
-Experimental UI-thread service (Cubays 1.2.0; requires a verified symbol map; `cuGetColorApi(host)` returns `NULL` otherwise):
-
-- **Active-project palette:** `paletteInfo`, `paletteGet`, `paletteFind` (`CU_COLOR_FIND_ARGB` / `CU_COLOR_FIND_NAME`), `paletteAppend` (refuses with `CU_COLOR_SETTINGS_LOCKED` when Settings colour-set page is unreachable), `paletteReplace` (one Edit History step), `paletteDelete` (atomic project remap + slot removal in one outermost History group; refuses when an undo group is already open or Settings is unreachable).
-- **Track colours (`CuTrack`):** `trackColorGet` (reads direct `'Colr'`, palette `'Farb'`, resolved colour, and track default via live track-walk validation), `tracksColorSet` (applies `CU_COLOR_MODE_DEFAULT` or bounds-checked `CU_COLOR_MODE_SLOT` in one History step; `CU_COLOR_MODE_DIRECT` returns `CU_COLOR_UNAVAILABLE` in v1).
-- **Standalone live preview:** `trackPreviewBegin`, `previewSet`, `previewFlush`, `previewEnd` (non-undoable direct `'Colr'` preview restored losslessly on end, mod disconnect, or shutdown; rejects popup preview tokens with `CU_COLOR_BAD_ARG`).
-- **Native HSV picker:** `pickerCreate`, `pickerCreateView`, `pickerFromSite`, `pickerRead`, `pickerWrite`, `pickerRelease` (core-owned window placeholder and deferred `ViewController` release).
-
-#### `cubays.exp.color_popup` v1 (`cubays/service_color_popup.h`)
-
-Experimental UI-thread service (Cubays 1.2.0) for `ColorSelectorPopupPanel` extensions (Colorize, Track, Event, and Add Track popups; includes `<cubays/service_color.h>`):
-
-- **Lifecycle & facts:** `attach`, `detach`, `info`, `readTargetColor`, `selectColorAt`, `paletteGet`, `paletteFind`, `paletteAppend`.
-- **Actions & watchers:** `applySlot`, `deleteSlot` (enforces `settingsReachable`, `paletteMatchesActive`, and no open undo group; includes Add Track `-1` reset), `raiseMaxOnOpen`, `watch` / `unwatch` (events for colorIndex, Default and the popup going away; `info` tells which values `watch` follows), `hitTest`.
-- **Popup-scoped live preview:** `previewPreflight`, `previewBegin`, `previewSet`, `previewFlush`, `previewEnd`, `previewCheck` (`CU_COLOR_PREVIEW_CHECK_ACTIVE_PROJECT`, `_POPUP_ROOT`, `_SELECTION`). All active previews, watchers, and handles are torn down deterministically on mod unload, fault disconnect, or shutdown.
-
-#### `cubays.exp.skin` v1 (`cubays/service_skin.h`)
-
-Experimental UI-thread service (Cubays 1.2.0) for native skin controllers and windows:
-
-- `valueSetActive` / `valueIsActive`: validates `CuController` against live core controllers and toggles `IValue::setActive` / `isActive` on `Value`, `IntValue`, `IntDefValue`, and `StringValue`.
-- `viewWindowHwnd`: returns the Win32 `HWND` (`void*`) of a live attached `CuView`'s `UPanel` / `UPopupWindow` window, or `NULL` (any other window class, unrealized, or off the UI thread).
-- `viewCloseWindow`: closes only exact `UPanel` or `UPopupWindow` windows (never Cubase's main project window).
 
 ### Rules for a mod's own internals
 
@@ -2058,9 +3190,11 @@ Cubays included (in its probe or under a documented exception), until they move 
   4. byte patterns through `findPattern`, anchored past the prologue, with displacements as `?`;
   5. offsets or vtable slots read from code;
   6. raw numbers; a raw number carries a comment saying where it was read and for which build.
-- All or nothing: before installing anything, `CubaysModMain` checks `symbolsTrusted()` (see
-  [Services](#services-service-tables)) and resolves every table entry. The core already keeps a mod off when the
-  running build is not in its `cubase` list. On one miss the mod installs nothing, logs that entry and stays inactive.
+- All or nothing: before installing anything, `CubaysModMain` makes the trust check (see
+  [`cubays.internals` v1](#cubaysinternals-v1-cubaysservice_internalsh-every-function-any-thread)) and resolves every
+  table entry. The core already keeps a mod off when the running build is not in its `cubase` list. On one miss the mod
+  installs nothing, logs that entry and stays inactive. Hooks and code patches go in as the last step of
+  `CubaysModMain`, behind a live gate (see *Start order and a failed start* in [Native entry points](#native-entry-points)).
 
 **Location**
 
@@ -2071,7 +3205,8 @@ Cubays included (in its probe or under a documented exception), until they move 
   recommended for community mods).
 - `mod.json`: the exact `cubase` builds (see [mod.json](#modjson)). The table can also be kept as a `cubase.json` beside
   `mod.json` (see [Merge-ready internals](#merge-ready-internals)).
-- Published mod: no decompiled code, RE notes or dumps of Cubase symbols. Code that references internals is fine.
+- Published mod: what may be published is set in [CONTRIBUTING.md](../CONTRIBUTING.md#2-publishing-your-own-mod)
+  (in short: no decompiled code, RE notes or dumps of Cubase symbols; code that references internals is fine).
 
 **Forbidden**
 
@@ -2104,7 +3239,8 @@ Cubays included (in its probe or under a documented exception), until they move 
    moves into core before the feature that needs it; a category only that mod uses stays in its adapter until a second
    mod needs it. For community proposals, a category qualifies when another mod needs it
    too, or when it held across two Cubase builds: propose it to core with its header and its touchpoint table, through
-   the service proposal form (see [Proposing a core service](#proposing-a-core-service)).
+   the service proposal form (see [Proposing a core service](#proposing-a-core-service)). Below that bar it is not a
+   proposal yet: see [CONTRIBUTING.md](../CONTRIBUTING.md#when-your-mod-needs-cubase-internals).
 2. Core serves it as `cubays.exp.<category>`, and later as `cubays.<category>`.
 3. The mod switches to the service: it guards the calls with `CU_SVC_HAS_FN`, raises `minCubays` and deletes its own
    entries.
@@ -2114,7 +3250,8 @@ Cubays included (in its probe or under a documented exception), until they move 
 - **Two halves.** Every mod that touches Cubase internals keeps that code in `src/cubase/` with its touchpoint table
   (see [Rules for a mod's own internals](#rules-for-a-mods-own-internals)). Put decision logic in Cubase-free units with
   offline tests under `tests/`: required for mods shipped by Cubays, recommended for community mods. A mod that needs
-  no internals (layers 1 and 2 only) has no `src/cubase/` and no probe phase.
+  no internals (layers 1 and 2 only) has no probe phase; it may keep the mod template's empty `src/cubase/` and
+  `cubase.json`, or delete them.
 - **Probing.** Verify how Cubase behaves in a probe: a throwaway probe mod (required for mods shipped by Cubays; probe
   code never becomes feature code) or, for a community mod, its own `src/cubase/`.
   - Follow all layer 3 rules (Format, Location, Forbidden). A probe may try candidate anchors and log each miss, but
@@ -2125,7 +3262,7 @@ Cubays included (in its probe or under a documented exception), until they move 
   - A probe hot-reloads while it installs no hooks or code patches (see [Hot reload](#hot-reload)); with them it reloads
     at the next Cubase start.
   - Delete a throwaway probe when done (or remove probe-only code from `src/cubase/`); never publish probe findings
-    (no decompiled code, RE notes or dumps of Cubase symbols).
+    (see [CONTRIBUTING.md](../CONTRIBUTING.md#2-publishing-your-own-mod)).
 - **Mods shipped by Cubays: decide per category.** Before the first feature code that needs a Cubase internal (version
   0.1.0, or a later feature of an existing mod), sort its touchpoints into categories and decide for each:
   - General (other mods use it or would: a building block, not this mod's feature): move it into core first, as a new
@@ -2146,7 +3283,7 @@ Cubays included (in its probe or under a documented exception), until they move 
   - Propose a core service when the category qualifies (**Into core** above; how: see
     [Proposing a core service](#proposing-a-core-service)). If it never qualifies or is declined, keep it in
     `src/cubase/` under the layer 3 rules.
-  - Do not hook a Cubase function the core hooks: use its service or event, or propose one (see
+  - Do not hook a Cubase function the core hooks: use its service or event, or ask for one (see
     [Cubase functions the core hooks](#cubase-functions-the-core-hooks)).
   - A community mod that becomes a mod shipped by Cubays meets the two-halves and per-category rules above before
     that release; moving its touchpoint code into the GPL core requires a compatible license (see [Licensing](#licensing)).
@@ -2158,7 +3295,8 @@ Cubays included (in its probe or under a documented exception), until they move 
 ### Proposing a core service
 
 A proposal is how a category gets into core (**Into core** above). It lives as an issue on
-[`Cubays/cubays`](https://github.com/Cubays/cubays/issues), together with its status.
+[`Cubays/cubays`](https://github.com/Cubays/cubays/issues), together with its status, and only there: what a
+[pull request](../CONTRIBUTING.md#pull-requests) is for, and how we take one in, is in CONTRIBUTING.md.
 
 - **Look first.** What you need may exist as a service (see [Services](#services-service-tables)), may be covered by a
   function in [Cubase functions the core hooks](#cubase-functions-the-core-hooks), or may be proposed already: all
@@ -2167,26 +3305,28 @@ A proposal is how a category gets into core (**Into core** above). It lives as a
   under *Wanted services* in the [ROADMAP](https://github.com/Cubays/cubays/blob/main/ROADMAP.md).
 - **Open it with the form.** Issues on this repository can only be opened through a form (blank issues are off):
   [Service proposal](https://github.com/Cubays/cubays/issues/new?template=service-proposal.yml). It asks for what the
-  service is for, which mods need it (links), the category, your `cubase.json` fragment and adapter header (or a link to
-  a public mod), optionally the output of the [scanner](#cubase-functions-mods-touch) on your `cubase.json`, the behaviour
-  list, the Cubase builds you verified it on, and the licence line below. Bugs of the core
+  service is for, which bar it meets, which mods need it (links), the category, your `cubase.json` fragment and adapter
+  header (or a link to a public mod), optionally the output of the [scanner](#cubase-functions-mods-touch) on your
+  `cubase.json`, the behaviour list, the working implementation in your own mod (link), the exact Cubase builds it ran
+  on, and the licence line below. Screenshots, a recording or an HTML page are welcome. Bugs of the core
   have their own form.
-- **Publish line.** Do not paste decompiled code, RE notes or dumps of Cubase symbols: the fragment lists only what your
-  code uses.
-- **Pull requests are proposals.** The public repository gets one commit per Cubays version, so a pull request from
-  outside cannot be merged. A pull request is read as a proposal: we land the change in the core ourselves and close the
-  pull request with a link to the release that carries it.
+- **Publish line.** The fragment lists only what your code uses; what may never be posted is in
+  [CONTRIBUTING.md](../CONTRIBUTING.md#2-publishing-your-own-mod).
 - **Status.** Every proposal carries one status label, set only by the maintainers. The issue says what we decided.
 
 | Label | Meaning | We answer with |
 |---|---|---|
 | `proposed` | read; open for discussion, nothing promised | questions or remarks in the issue |
-| `accepted` | we will build it | the target Cubays version in the issue; a line under *Wanted services* in the ROADMAP (what, target version, issue link) |
+| `accepted` | we want it, and its interface is agreed; you build it (below), unless the issue says that we do | the agreed interface and the target Cubays version in the issue; a line under *Wanted services* in the ROADMAP (what, target version, issue link) |
 | `last call` | the decision is about to be taken | a comment saying what is still open: add what is missing now |
 | `in core` | released | the issue is closed with a link to the release; the ROADMAP line moves to the CHANGELOG |
 | `already exists` | a service or function covers it | the issue is closed with a pointer to it |
 | `declined` | not taken into core | the issue is closed with the reason; the mod keeps its own touchpoints in `src/cubase/` under the rules above |
 
+- **Build it only after `accepted`.** A proposal needs no core version: a category that is split out and works in your own
+  mod is enough. Once it is accepted, build the agreed service in your fork of Cubays, under the agreed name, run it there with your
+  mod, and send it as a [pull request](../CONTRIBUTING.md#pull-requests). If we need the service ourselves, we may build it; the
+  issue then says so.
 - **Licence line.** The form has one required checkbox, with this wording: *I may submit this, and I license what I post
   here under the licences this repository uses: GNU GPL version 3 with the additional permissions in
   `LICENSE-EXCEPTION` for the core, MIT for the SDK (`sdk/`, so the adapter header).* A pull request carries the same
@@ -2195,7 +3335,8 @@ A proposal is how a category gets into core (**Into core** above). It lives as a
 ### Cubase functions the core hooks
 
 A Cubase function that the core hooks belongs to the core. A mod uses the matching service or event; when there is none,
-it proposes one (see [Proposing a core service](#proposing-a-core-service)). Hooking such a function yourself may simply
+ask for one in [Discussions > Ideas](https://github.com/Cubays/cubays/discussions/categories/ideas), not with the Service proposal
+form: a mod may not hook the function, so it has no implementation to propose. Hooking such a function yourself may simply
 fail to install: some core hooks are not on the chain yet, so a second hook on the same function is refused (`hook` and
 `hookSymbol` return `-1`; the log shows `MH_ERROR_ALREADY_CREATED`). There is no date for putting them on the chain.
 
@@ -2208,11 +3349,11 @@ A hook exists only where the function is mapped on the running Cubase build.
 | `VstCtrlEffect::openEditorWindow` | own hook | `embedOpen` and its event `CU_EMBED_CLOSED_CUBASE_EDITOR` (see [Embedded plug-in GUIs](#embedded-plug-in-guis-and-lower-zone-height)) |
 | `LowerZoneHeightPersistency::save`, `InnerResizeHandler::mouseMove` | own hook | `zoneHeightRequest`, `zoneHeightRequestFlex` and the other `zoneHeight*` functions |
 | `Translator::translate` | own hook | `cubaseTranslate` for Cubase's text, `skinText` for your own text in skin XML |
-| `PCubaseApplication::saveArrangement` | own hook | `projectDataGet` / `Set` / `Delete` and the event `CU_EVENT_PROJECT_FILE_CHANGED` (see [Per-project data](#per-project-data-check-cu_host_has_fn)) |
+| `PCubaseApplication::saveArrangement` | own hook | `projectDataGet` / `Set` / `Delete` and the event `CU_EVENT_PROJECT_FILE_CHANGED` (see [Per-project data](#per-project-data-check-cu_host_has_fn)); `cubays.exp.project` `snapshot` / `matches` (is it still the same file, unsaved since) |
 | `UIWizard::setDescription` | own hook | `skinAddXml` |
 | `UIDescription::findTemplate`, `UIWizard::createViewFromNode` | own hook | `skinTemplateExtend`, `skinViewRegister` (see [Extending Cubase skin templates](#extending-cubase-skin-templates-and-named-views-cubays-0160)) |
-| `SettingsDialogController::ctor`, `SettingsDialog::walkViews` | own hook | `settings` in `mod.json` for a mod's options (see [Settings page](#settings-page)); a page of your own in Cubase's Settings dialog: none yet, propose one |
-| `UPlugView::attached`, `UPlugView::removed`, `UPlugView::dtor` | own hook, only with `CUBAYS_DIAG=1` (developer diagnostics) | none yet, propose one |
+| `SettingsDialogController::ctor`, `SettingsDialog::walkViews` | own hook | `settings` in `mod.json` for a mod's options (see [Settings page](#settings-page)); a page of your own in Cubase's Settings dialog: none yet, ask for one |
+| `UPlugView::attached`, `UPlugView::removed`, `UPlugView::dtor` | own hook, only with `CUBAYS_DIAG=1` (developer diagnostics) | none yet, ask for one |
 | `DrawDevice::measureText` | own hook | `measureText` |
 | `Win32PlugFrame::create` | own hook | `trackModPanel` (see [Track Modulators panel](#track-modulators-panel-cubays-0140)) |
 | `ProviderRegistry::validatePath` | own hook | `zoneTabRegisterIn` with `CU_ZONE_CHANNEL` |
@@ -2225,6 +3366,11 @@ A hook exists only where the function is mapped on the running Cubase build.
 | `MixerHistory::GDeviceChange::doUndo`, `MixerHistory::GDeviceChange::doRedo` | chained, with `cubays.exp.mixer_history` | `cubays.exp.mixer_history` `subscribe` (`onUndoRedo`) |
 | `MixerHistory::GDeviceChange::deletingDtor` | chained, with `cubays.exp.mixer_history` | `cubays.exp.mixer_history` `subscribe` (`onChangeFreed`) |
 | `MixerHistory::GDeviceChange::formatName` | chained, with `cubays.exp.mixer_history` | `cubays.exp.mixer_history` `subscribe` (`onFormatName`) |
+| `PTrackViewList::drawGrid`, `PMidiViewer::drawGrid`, `UScrollView::update` | chained, from the first picture shown with `cubays.exp.backdrop` | `cubays.exp.backdrop` for a picture behind events and notes; for anything else none yet, ask for one |
+| `PTrackViewList::dtor`, `PKeyEditViewer::dtor` | chained, from the first picture shown with `cubays.exp.backdrop` | none yet; a hook of yours that forgets a view that goes joins the chain |
+| `MEventViewer::drawEvent`, `PTrackControls::draw` | chained, from the first event or track marked with `cubays.exp.marks` | `cubays.exp.marks` for a frame around events and tracks; a hook of yours that draws something else joins the chain |
+| `VSTChannel::updateMeters` | chained, with `cubays.exp.meters` | `cubays.exp.meters`; a hook of yours joins the chain |
+| `RenderOptions::ctor` | chained, from the first export with `cubays.exp.mixdown` | `cubays.exp.mixdown`; it changes one argument, and only while an export of the service runs |
 
 When you hook a function the core does not hook, keep the hook chain-friendly: call `original` unless replacing the
 function is the feature, hook the narrowest function that every path you need goes through, and never rely on being
@@ -2260,9 +3406,14 @@ mods in that list, and prints, in plain text:
 - a function you hook or patch that the core hooks as well.
 
 Paste that output into the optional field of the [service proposal form](https://github.com/Cubays/cubays/issues/new?template=service-proposal.yml).
-`--focus <mod id>` limits the output to what involves your mod, `--strict` makes a duplicate, a conflict or a core-hooked
-function an exit code, and `python reuse_scan.py --mods-dir <folder of mod folders> --markdown` prints the list for a
-set of mods.
+`--focus <mod id>` limits the output to what involves your mod (an id that is not in the input prints nothing, which
+looks like no overlap), `--strict` makes a duplicate, a conflict or a core-hooked function an exit code, and
+`python reuse_scan.py --mods-dir <folder of mod folders> --markdown` prints the list for a set of mods.
+
+What it compares: your table against the core's map (names and values), against the functions the core hooks, and
+against the mods of the published list, which holds names, categories and uses only, so for those mods it finds the same
+name, not the same value under another name. Give it several tables (`--mods-dir`) and it compares them in full. It
+does not see community mods that are not in the list: look at the open proposals too.
 
 **The list.** [Cubase functions the mods touch](https://github.com/Cubays/cubays/blob/main/docs/MOD-TOUCHPOINTS.md) is
 the output of the scanner for the mods shipped by Cubays now: names only, for every function, class and category, with
@@ -2272,10 +3423,11 @@ nothing else, and `--check` exits with 1 when it is stale.
 ### Merge-ready internals
 
 A mod with its own Cubase internals is merge-ready when we could take its touchpoints into core by copying entries and
-renaming, without finding, probing or redesigning anything. Nothing checks this: it is how the author prepares the mod,
-and the shape that makes a proposal cheap to take. After a Cubase update the core moves first; a mod with its own
-touchpoints stays off until its author re-verifies and re-releases it, and a mod on core services only needs no new
-release.
+renaming, without finding, probing or redesigning anything. A [service proposal](#proposing-a-core-service) is
+expected to arrive in this shape; for a mod that proposes nothing it is advice. Nothing checks it automatically. After
+a Cubase update the core moves first; a mod with its own touchpoints stays off until its author re-verifies and
+re-releases it, and a mod on core services only usually needs no new release, as long as the services and functions it
+needs are still served (an experimental service may stop serving an old version): try it after the update.
 
 - **The table is a map fragment.** Keep the touchpoint table (see [Rules for a mod's own internals](#rules-for-a-mods-own-internals))
   as `cubase.json` beside `mod.json`. `build`, `symbols` and `offsets` have the format of `maps\<version>.json` (see
@@ -2297,7 +3449,11 @@ release.
     the map (`rva`).
   - Keep the table in code and write `cubase.json` from it, with a check that fails when the two differ, so that the
     file never goes stale. (The mods shipped by Cubays do this: the table is a C++ array, and a small function that walks
-    the array writes the file. Do not parse your own source text.)
+    the array writes the file. Do not parse your own source text.) For a community mod a hand-kept `cubase.json`, changed
+    in the same commit as the code, is acceptable. The loader does not read `cubase.json` and the build does not put it
+    into the zip: it is for review and for the scanner.
+  - Keep the build lists in agreement: every build in `mod.json` `cubase` is in the `builds` of every entry, and `mod`
+    is the mod's `id`. Nothing checks this. When the last internal goes, `cubase` goes back to empty.
 
 ```json
 {
@@ -2342,6 +3498,9 @@ Optional user overrides live in `%APPDATA%\Cubays\style.json` (read at start):
 - `nativeSettingsPage` (bool, default `true`): hosts **Settings > Mods** with Cubase's native skin
   widgets (`ui.dll`); set `false` to fall back to the legacy canvas view.
 - `fontScale` (number, `0.5 < scale < 3.0`, default `1.0`): scales canvas font sizes.
+- `logLevel` (`"debug"`, `"info"`, `"warn"` or `"error"`, default `"info"`): the lowest level written to
+  `cubays.log`; `"debug"` adds the `CU_LOG_DEBUG` lines of the core and the mods. The environment variable
+  `CUBAYS_LOG_LEVEL` set before Cubase starts takes the same values and wins over it.
 - `colors` (object): per-role `#RRGGBB` / `#AARRGGBB` palette overrides keyed by camelCase role
   name (e.g. `"background"`, `"panel"`, `"panelHeader"`, `"panelBorder"`, `"field"`, `"text"`,
   `"textDim"`, `"accent"`, `"bypass"`, `"warning"`, `"button"`, `"divider"`, `"selection"`, `"glyph"`).
@@ -2358,6 +3517,14 @@ and unwinds offline after resuming the thread if the UI stops pumping for 2 s+.
 - Don't free memory Cubase allocated and vice versa, except via the API.
 - Prefer layer 2. Layer 3 mods must list exact `cubase` versions.
 - Cubase internals that no service offers yet: follow [Rules for a mod's own internals](#rules-for-a-mods-own-internals).
+
+Recommended (users expect it; the core checks nothing):
+
+- Data the mod keeps on its own (histories, caches, files) can be cleared from the mod, after a question: for the active
+  project where the data has that scope, and for all. Per-project data kept through the core needs nothing more:
+  Settings > Mods offers its Clear (see [Per-project data](#per-project-data-check-cu_host_has_fn)).
+- A message about something the user should know or act on stays until the user closes it; short feedback on an action
+  may fade by itself. The core's own notices are not open to mods yet.
 
 ## Licensing
 

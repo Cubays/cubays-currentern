@@ -95,8 +95,10 @@ typedef enum CuLogLevel { CU_LOG_DEBUG = 0, CU_LOG_INFO, CU_LOG_WARN, CU_LOG_ERR
 /* Handles                                                             */
 /* ================================================================== */
 /* Opaque: never cast a handle or treat it as an address. A CuTrack names one track (not its
-   channel): the same handle across Disable / Enable Track and undo of a delete, until the
-   project closes. A CuInsert names one plug-in instance for as long as Cubase keeps it.
+   channel): the same handle across Disable / Enable Track and undo of a delete, while its
+   project stays active. A CuInsert names one plug-in instance for as long as Cubase keeps it.
+   Both end when another project becomes active or the project closes: a project you switch
+   back to has new handles.
    Re-query after the CU_EVENT_* that reports a change (sdk/docs/MODS.md, "Model"). */
 typedef struct CuTrack_*      CuTrack;
 typedef struct CuInsert_*     CuInsert;
@@ -219,7 +221,7 @@ typedef struct CuCanvasClass {
     void (*mouse)(void* user, CuCanvas c, const CuMouseEvent* e);
     int  (*key)(void* user, CuCanvas c, const CuKeyEvent* e);    /* return 1 if consumed */
     void (*focus)(void* user, CuCanvas c, int focused);
-    void (*timer)(void* user, CuCanvas c);                       /* ~30 Hz while shown */
+    void (*timer)(void* user, CuCanvas c);                       /* ~30 Hz as long as the canvas exists, hidden or not */
     void (*destroyed)(void* user, CuCanvas c);                   /* last call for this canvas */
     void (*created)(void* user, CuCanvas c);                     /* first call; set canvasData here */
     void (*detached)(void* user, CuCanvas c);                    /* removed from its window */
@@ -331,7 +333,7 @@ typedef struct CuParamInfo {
 enum {
     CU_TRACK_ENABLED     = 1 << 0,     /* has a channel (Disable Track takes it away)        */
     CU_TRACK_HAS_INSERTS = 1 << 1,     /* its channel has insert slots                       */
-    CU_TRACK_SELECTED    = 1 << 2,
+    CU_TRACK_SELECTED    = 1 << 2,     /* it, or one of its open lanes, is selected         */
     CU_TRACK_LISTED      = 1 << 3,     /* in trackList now (not hidden, not in a collapsed folder) */
     CU_TRACK_HAS_COLOR   = 1 << 4,     /* colorArgb holds the track colour                   */
 };
@@ -716,7 +718,16 @@ enum {
        shuts down; it is disabled while Cubase shows a modal prompt. A key that reaches it and is
        not consumed (the canvas's `key` callback returned 0) goes to Cubase as a key command
        (Space, Ctrl+Z, user key commands); WM_CHAR and Alt+F4 do not. */
-    CU_FLOATWIN_EDITOR = 1
+    CU_FLOATWIN_EDITOR = 1,
+    /* A window that is there for all projects (Cubays 1.3.0; an older core ignores the flag: the owned window). It has its own
+       taskbar button (set another icon than Cubase's with WM_SETICON) and stays above the project window of the active project:
+       owned by it while it is on the screen, by nobody while it is minimised or there is no project (GetWindow(hwnd, GW_OWNER)
+       may be NULL). It opens without a project and stays as it is when projects are opened, closed or switched and when the
+       project window is minimised; the core closes it (as an editor window) only when Cubase shuts down. Keys that are not
+       consumed go to Cubase as from an editor window, to the Hub without a project; so do key messages the mod sends to the
+       window itself (floatWindowHwnd), e.g. those a web view did not take. `ownerCanvas` is not used. Not together with
+       CU_FLOATWIN_EDITOR, which wins. */
+    CU_FLOATWIN_TASKBAR = 2
 };
 
 /* ================================================================== */
@@ -904,7 +915,9 @@ typedef struct CuHost {
     void* (*resolve)(const char* symbol);                        /* NULL if unmapped */
     void* (*vtable)(const char* rttiName, uint32_t subobjectOffset);
     void* (*findPattern)(const char* pattern);                   /* unique match or NULL */
-    int   (*hook)(const struct CuHost* self, void* target, void* detour, void** original); /* chained */
+    /* Chained inline hooks. Those CubaysModMain installs become active together: when it returns 0, or before (sdk/docs/MODS.md
+       "Start order and a failed start"; enableHooks in cubays/service_internals.h). `original` works at once. */
+    int   (*hook)(const struct CuHost* self, void* target, void* detour, void** original);
     int   (*hookSymbol)(const struct CuHost* self, const char* symbol, void* detour, void** original);
 
     /* --- Added after API 1.0: guard with CU_HOST_HAS_FN(host, fn) before use - */
@@ -1169,7 +1182,8 @@ typedef struct CuHost {
        floatWindowShow(w, 1) to show). `ownerCanvas` may be NULL (falls back to Cubase's
        active main window). Cleaned up automatically on mod unload. With
        desc->flags = CU_FLOATWIN_EDITOR it is an editor window instead (not owned: see the flag);
-       `ownerCanvas` then only names the project window it belongs to. */
+       `ownerCanvas` then only names the project window it belongs to. With CU_FLOATWIN_TASKBAR it is a
+       window for all projects with its own taskbar button. */
     CuFloatWindow (*floatWindowCreate)(const struct CuHost* self, CuCanvas ownerCanvas, const CuFloatWindowDesc* desc);
     void          (*floatWindowDestroy)(CuFloatWindow w);
     void          (*floatWindowShow)(CuFloatWindow w, int show);
@@ -1262,10 +1276,10 @@ typedef struct CuHost {
     CuFloatWindow (*canvasFloatWindow)(CuCanvas c);
 
     /* 1 when canvas `c` (a zone canvas, a canvas inside one, or a window canvas) belongs to the project window of the active
-       project, 0 when it belongs to another project's window, -1 when that cannot be told (a popup, a dead canvas, no project
-       window found). The active project's window is the project window that was Cubase's active window when the active project
-       last changed (CU_EVENT_PROJECT_CHANGED), else the one findProjectWindow picks (UI thread); for a window canvas it is the
-       project window the window belongs to. With two projects open this tells which one's Lower Zone is "ours". */
+       project, 0 when it belongs to another project's window, -1 when that cannot be told (a popup, a dead canvas, the active
+       project has no window yet). Cubase names the window of its active project; only while no project is active the project
+       windows on the screen decide (UI thread). For a window canvas it is the project window the window belongs to. With two
+       projects open this tells which one's Lower Zone is "ours". */
     int           (*canvasInActiveProject)(CuCanvas c);
 
     /* --- Track Inspector sections (layout generation 3, from 1232; guard with CU_HOST_HAS_FN; sdk/docs/MODS.md) --- */
@@ -1286,7 +1300,8 @@ typedef struct CuHost {
 
     /* --- Every track (Cubays 0.7.0, from 1264; guard with CU_HOST_HAS_FN: NULL on 0.6.0; sdk/docs/MODS.md "Model") --- */
     /* Tracks the project window lists, in project order; returns the total count (may exceed cap).
-       Hidden tracks and children of a collapsed folder are not listed (they still work if watched). */
+       Hidden tracks and children of a collapsed folder are not listed (they still work if watched), nor are the lanes
+       of a track (automation, takes, versions; since 1.3.0). */
     int     (*trackList)(CuTrack* out, int cap);
     /* 1 = filled, 0 = track gone (deleted), not a track, or neither listed nor watched (a mod keeps
        a track it shows by watching it). A watched track that is not listed reports its last name /
@@ -1296,7 +1311,9 @@ typedef struct CuHost {
        (trackName, insertCount, insertAt, insert*) and live operations (setInsert*, embedOpen, top-bar,
        Quick Control and param calls) work on it like on the active track. Returns the mod's count after
        the call, -1 when refused (not listed now, not watched by this mod, or listeners cannot be
-       detached on this Cubase build). Dropped on mod unload and project change. UI thread. */
+       detached on this Cubase build). A track that is not in sight is taken too once "cubays.exp.arrange"
+       runs (trackListAll there gives its handle), if it has a channel with inserts: a hidden MIDI, folder or
+       marker track is refused. Dropped on mod unload and project change. UI thread. */
     int     (*trackWatch)(CuTrack t, int on);
 
     /* --- Track Quick Controls (Cubays 0.8.0, from 1288; guard each with CU_HOST_HAS_FN: NULL on 0.7.0 and where
@@ -1330,8 +1347,9 @@ typedef struct CuHost {
     /* --- Per-project data (Cubays 0.9.0, from 1328; guard each with CU_HOST_HAS_FN: NULL on 0.8.0; sdk/docs/MODS.md
        "Per-project data") --- */
     /* A key of the calling mod for the active project, as JSON text, in `place` (CU_PROJECT_LOCAL / SHARED). The project is
-       the one CU_EVENT_PROJECT_CHANGED last announced; it keeps its data across close / reopen, a Cubase restart, a rename
-       of its file and a move of its folder; Save As, Save New Version and Back up Project give the new file its own copy.
+       the one active in Cubase at the call (at a switch already the new one shortly before CU_EVENT_PROJECT_CHANGED); it
+       keeps its data across close / reopen, a Cubase restart, a rename of its file and a move of its folder; Save As, Save
+       New Version and Back up Project give the new file its own copy.
        UI thread only. Keys: 1..CU_PD_KEY_MAX bytes of [A-Za-z0-9._-].
        get: copies the value (UTF-8 JSON text, NUL-terminated) into `buf` when it fits (length < cap) and returns its length
        in bytes; when it does not fit, buf gets "" and the length is still returned: call again with cap > that. A negative
@@ -1458,7 +1476,7 @@ typedef struct CuHost {
        plug-in windows' "Always on Top" option: when on, owned by its project window with no taskbar button and no
        WS_EX_TOPMOST (does not float over other apps); when off, an unowned window with a taskbar button that can sit
        behind the project window. Works before or after floatWindowShow. 0 = ok, -1 = invalid/dead handle, dead owner,
-       off UI thread, or on = 0 on an owned (non-editor) window. */
+       off UI thread, or on = 0 on an owned (non-editor) window. CU_FLOATWIN_TASKBAR: 1 changes nothing, 0 is refused. */
     int     (*floatWindowSetAlwaysOnTop)(CuFloatWindow w, int on);
 
     /* --- Skin extension (Cubays 0.16.0, at 1520; guard each with CU_HOST_HAS_FN: NULL where the skin cannot be extended

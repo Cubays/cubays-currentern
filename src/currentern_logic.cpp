@@ -993,8 +993,8 @@ int buildTipLine(const DragImpact& d, bool zh, char16_t* dst)
     int n = 0;
     if (d.duplicate) {
         if (d.others <= 0) return 0;
-        n = appendText(dst, n, zh ? u"复制出新 Pattern，其他事件不变"
-                                  : u"New pattern copy, others unchanged");
+        n = appendText(dst, n, zh ? u"复制为新 Pattern"
+                                  : u"New pattern copy");
     } else {
         if (!d.changes || d.others <= 0) return 0;
         if (zh) {

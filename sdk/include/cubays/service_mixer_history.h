@@ -179,6 +179,17 @@ typedef struct CuMixerHistoryApi {
     /* Renames a live entry (a change id from a callback or pushValueCarrier) to "<device> / <suffixUtf8>", where
      * <device> is the part of its current title before the first " / ". 1 on success, 0 if the id is unknown or freed. */
     int      (*retitleChange)(CuMixerChangeId change, const char* suffixUtf8);
+
+    /* Call it right after a write of yours to mixer or plug-in values: the row of that write stays by itself, and a move of
+     * the user on the same value starts a row of its own, also within the 10 seconds in which Cubase would join them (then
+     * your row would carry his value, and when he moves back to where the value was before you, it would vanish).
+     * resetMergeWindow alone cannot do it: Cubase makes the row some 0.3 seconds after your write and starts the 10 seconds
+     * then. Before the write, resetMergeWindow keeps your value out of the user's last row. What he moves within those 0.3
+     * seconds still comes in your row. And while he holds any control of the mixer or a plug-in, Cubase makes no row at all:
+     * your value waits, and when he lets go it comes in one row with his; keepApart does not part those two. Among the
+     * pending keys (listPendingKeys, in onCommitIdlePre) are the ones he holds; your own value is there too until Cubase
+     * commits it. 1 on success, 0 if unavailable (also before Cubase's first idle with this service). */
+    int      (*keepApart)(void);
 } CuMixerHistoryApi;
 
 static inline const CuMixerHistoryApi* cuGetMixerHistoryApi(const CuHost* host)
@@ -209,7 +220,8 @@ CU_SERVICE_LAYOUT_CHECK(offsetof(CuMixerHistoryApi, eraseStagedKey) == 104, "CuM
 CU_SERVICE_LAYOUT_CHECK(offsetof(CuMixerHistoryApi, flushStaged) == 112, "CuMixerHistoryApi: flushStaged moved");
 CU_SERVICE_LAYOUT_CHECK(offsetof(CuMixerHistoryApi, pushValueCarrier) == 120, "CuMixerHistoryApi: pushValueCarrier moved");
 CU_SERVICE_LAYOUT_CHECK(offsetof(CuMixerHistoryApi, retitleChange) == 128, "CuMixerHistoryApi: retitleChange moved");
-CU_SERVICE_LAYOUT_CHECK(sizeof(CuMixerHistoryApi) == 136, "CuMixerHistoryApi: size changed");
+CU_SERVICE_LAYOUT_CHECK(offsetof(CuMixerHistoryApi, keepApart) == 136, "CuMixerHistoryApi: keepApart moved");
+CU_SERVICE_LAYOUT_CHECK(sizeof(CuMixerHistoryApi) == 144, "CuMixerHistoryApi: size changed");
 
 /* The data structs: a field never moves; a new field goes after the last one (the size grows, the line below changes). */
 CU_SERVICE_LAYOUT_CHECK(offsetof(CuMixerValueKey, deviceId) == 0, "CuMixerValueKey: deviceId moved");

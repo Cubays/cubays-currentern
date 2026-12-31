@@ -4,8 +4,9 @@
  *
  * Core service "cubays.internals" (Cubays 1.0.0): checks for mods that touch Cubase internals (layer 3) - is the
  * symbol map trusted for this Cubase build, is an address Cubase code, how many slots a Cubase vtable has, and a
- * memory copy that survives a bad pointer. Every function is answered by the core, so a mod needs no image walking
- * or SEH of its own. Pure header-only helpers (vcall, isTypeOf, FString reads) live in cubays/internals.hpp.
+ * memory copy that survives a bad pointer; and the hooks of a start made active on demand. Every function is answered by
+ * the core, so a mod needs no image walking or SEH of its own. Pure header-only helpers (vcall, isTypeOf, FString reads)
+ * live in cubays/internals.hpp.
  *
  *   const CuInternalsApi* in = cuGetInternalsApi(host);          // in CubaysModMain; NULL on a core before 1.0.0
  *   if (CU_SVC_HAS_FN(CuInternalsApi, in, symbolsTrusted) && !in->symbolsTrusted())
@@ -47,6 +48,14 @@ typedef struct CuInternalsApi {
     /* Copies `size` bytes from `src` to `dst`: 1 when all were copied, 0 when reading `src` or writing `dst` faulted
        (`dst` may then be partly written). For Cubase-owned structs that may be gone. Any thread. */
     int (*safeCopy)(const void* src, void* dst, size_t size);
+    /* Cubays 1.3.0. The hooks CubaysModMain installs on its own thread are created disabled and become active together, in
+       one freeze of Cubase's threads: when it returns 0, or before the core takes a callback from the mod (subscribe,
+       settingSubscribe, commandSetHandler, postToUi), patches code or creates a hook for anybody else. This makes the ones installed so
+       far active now, for a start that goes on to change something in Cubase its hooks must handle. 0 = all the mod's
+       hooks are active (also when none is waiting, and outside a start); -1 = they could not be enabled: none of those
+       waiting is active, their `original` works until CubaysModMain returns, and the start counts as failed. Without this
+       function every hook is active as soon as `hook` returns. Any thread. */
+    int (*enableHooks)(const struct CuHost* self);
 } CuInternalsApi;
 
 /* The running core's "cubays.internals" v1, or NULL (a core before 1.0.0, off the UI thread, Cubays shutting down).
@@ -70,7 +79,8 @@ CU_SERVICE_LAYOUT_CHECK(offsetof(CuInternalsApi, isCodeAddr) == 32, "CuInternals
 CU_SERVICE_LAYOUT_CHECK(offsetof(CuInternalsApi, vtableSlotCount) == 40, "CuInternalsApi: vtableSlotCount moved");
 CU_SERVICE_LAYOUT_CHECK(offsetof(CuInternalsApi, vtableSlot) == 48, "CuInternalsApi: vtableSlot moved");
 CU_SERVICE_LAYOUT_CHECK(offsetof(CuInternalsApi, safeCopy) == 56, "CuInternalsApi: safeCopy moved");
-CU_SERVICE_LAYOUT_CHECK(sizeof(CuInternalsApi) == 64, "CuInternalsApi: size changed (append a function and add its line)");
+CU_SERVICE_LAYOUT_CHECK(offsetof(CuInternalsApi, enableHooks) == 64, "CuInternalsApi: enableHooks moved");
+CU_SERVICE_LAYOUT_CHECK(sizeof(CuInternalsApi) == 72, "CuInternalsApi: size changed (append a function and add its line)");
 
 #ifdef __cplusplus
 }

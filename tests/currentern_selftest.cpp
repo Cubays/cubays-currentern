@@ -557,8 +557,8 @@ void testTipLine()
     d.duplicate = true;
     CHECK(tip(d, false).empty());
     d.others = 2;
-    CHECK(tip(d, false) == u"New pattern copy, others unchanged");
-    CHECK(tip(d, true) == u"复制出新 Pattern，其他事件不变");
+    CHECK(tip(d, false) == u"New pattern copy");
+    CHECK(tip(d, true) == u"复制为新 Pattern");
     o.changes = true; o.others = -3;
     CHECK(tip(o, false).empty());
 }
